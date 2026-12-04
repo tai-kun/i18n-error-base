@@ -1,21 +1,37 @@
+import { typeTableDetailsIds, routeByBrowserLanguage } from "@tai-kun/blume-integrations";
 import { defineConfig } from "blume";
+import { filesystem, githubReleases } from "blume/sources";
+
+const PROJECT_NAME = "i18n-error-base";
+const GITHUB_REPO = "i18n-error-base";
+const GITHUB_OWNER = "tai-kun";
 
 export default defineConfig({
-  content: {
-    root: "content",
+  integrations: [typeTableDetailsIds(), routeByBrowserLanguage()],
+
+  title: PROJECT_NAME,
+  description: `Documentation for ${PROJECT_NAME}`,
+
+  github: {
+    repo: GITHUB_REPO,
+    owner: GITHUB_OWNER,
   },
 
-  title: "i18n-error-base",
-  description: "Documentation for i18n-error-base",
+  content: {
+    sources: [
+      filesystem(),
+      githubReleases({
+        repo: GITHUB_REPO,
+        owner: GITHUB_OWNER,
+        prefix: "changelog",
+      }),
+    ],
+  },
   deployment: {
-    site: "https://tai-kun.github.io",
-    base: "/i18n-error-base",
+    base: `/${GITHUB_REPO}`,
+    site: `https://${GITHUB_OWNER}.github.io`,
   },
-  navigation: {
-    repo: "https://github.com/tai-kun/i18n-error-base",
-  },
-  // 空のロケールを設定し、それをデフォルト値にしないと、トップレベルのページが無いコンテンツのルーティングができません。
-  // 空のロケールの選択肢は theme.css で消しています。
+
   i18n: {
     locales: [
       {
@@ -26,154 +42,26 @@ export default defineConfig({
         code: "en",
         label: "English",
       },
+    ],
+    defaultLocale: "ja",
+  },
+  navigation: {
+    repo: `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`,
+    tabs: [
       {
-        code: "ar",
-        label: "العربية",
-        dir: "rtl",
+        path: "/",
+        label: {
+          en: "Documents",
+          ja: "ドキュメント",
+        },
       },
       {
-        code: "bg",
-        label: "Български",
-      },
-      {
-        code: "bn",
-        label: "বাংলা",
-      },
-      {
-        code: "ca",
-        label: "Català",
-      },
-      {
-        code: "cs",
-        label: "Čeština",
-      },
-      {
-        code: "da",
-        label: "Dansk",
-      },
-      {
-        code: "de",
-        label: "Deutsch",
-      },
-      {
-        code: "el",
-        label: "Ελληνικά",
-      },
-      {
-        code: "es",
-        label: "Español",
-      },
-      {
-        code: "fa",
-        label: "فارسی",
-        dir: "rtl",
-      },
-      {
-        code: "fi",
-        label: "Suomi",
-      },
-      {
-        code: "fr",
-        label: "Français",
-      },
-      {
-        code: "he",
-        label: "עברית",
-        dir: "rtl",
-      },
-      {
-        code: "hi",
-        label: "हिन्दी",
-      },
-      {
-        code: "hr",
-        label: "Hrvatski",
-      },
-      {
-        code: "hu",
-        label: "Magyar",
-      },
-      {
-        code: "id",
-        label: "Bahasa Indonesia",
-      },
-      {
-        code: "it",
-        label: "Italiano",
-      },
-      {
-        code: "ko",
-        label: "한국어",
-      },
-      {
-        code: "nl",
-        label: "Nederlands",
-      },
-      {
-        code: "no",
-        label: "Norsk",
-      },
-      {
-        code: "pl",
-        label: "Polski",
-      },
-      {
-        code: "pt",
-        label: "Português",
-      },
-      {
-        code: "pt-br",
-        label: "Português (Brasil)",
-      },
-      {
-        code: "ro",
-        label: "Română",
-      },
-      {
-        code: "ru",
-        label: "Русский",
-      },
-      {
-        code: "sk",
-        label: "Slovenčina",
-      },
-      {
-        code: "sr",
-        label: "Српски",
-      },
-      {
-        code: "sv",
-        label: "Svenska",
-      },
-      {
-        code: "th",
-        label: "ไทย",
-      },
-      {
-        code: "tr",
-        label: "Türkçe",
-      },
-      {
-        code: "uk",
-        label: "Українська",
-      },
-      {
-        code: "vi",
-        label: "Tiếng Việt",
-      },
-      {
-        code: "zh",
-        label: "简体中文",
-      },
-      {
-        code: "zh-tw",
-        label: "繁體中文",
-      },
-      {
-        code: " ",
-        label: "",
+        path: "/changelog",
+        label: {
+          en: "Changelog",
+          ja: "変更履歴",
+        },
       },
     ],
-    defaultLocale: " ",
   },
 });

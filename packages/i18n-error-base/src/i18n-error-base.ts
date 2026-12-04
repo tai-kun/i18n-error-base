@@ -1,22 +1,24 @@
 import { getGlobalConfig } from "valibot";
 
 import getMessageMap from "./_get-message-map.js";
-import type { I18N_ERROR_BASE_SYMBOL } from "./_i18n-error-base-symbol.types.js";
 
 /**
  * [API Reference](https://tai-kun.github.io/i18n-error-base/api/#error-options)
  */
 export type ErrorOptions =
-  ConstructorParameters<typeof Error> extends [
-    message?: unknown,
-    options?: (infer TOptions) | undefined,
-  ]
-    ? TOptions
-    : { readonly cause?: unknown }; // ポリフィルです。
+  ConstructorParameters<typeof Error> extends [message?: unknown]
+    ? { readonly cause?: unknown }
+    : ConstructorParameters<typeof Error> extends [
+          message?: unknown,
+          options?: (infer TOptions) | undefined,
+        ]
+      ? TOptions
+      : { readonly cause?: unknown };
 
 /**
  * [API Reference](https://tai-kun.github.io/i18n-error-base/api/#error-meta)
  */
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- 公開 API の互換性維持のため既存の ErrorMeta 型を維持します。
 export type ErrorMeta = {
   readonly [prop: string]: unknown;
 };
@@ -31,28 +33,20 @@ export interface MessageFactory<TMeta extends ErrorMeta | undefined = ErrorMeta 
 /**
  * [API Reference](https://tai-kun.github.io/i18n-error-base/api/#i18n-error-base-params)
  */
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- 公開 API の互換性維持のため既存の ErrorMeta 型を既定型引数に維持します。
 export type I18nErrorBaseParams<TMeta extends ErrorMeta | undefined = ErrorMeta | undefined> = [
   TMeta,
 ] extends [undefined]
-  ?
-      | [message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined]
-      | [
-          meta: undefined,
-          message: string | MessageFactory<TMeta>,
-          options?: ErrorOptions | undefined,
-        ]
+  ? | [message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined]
+    | [meta: undefined, message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined]
   : [meta: TMeta, message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined];
 
-/**
- * Error クラスを継承するための内部的な基底クラスの型定義です。
- */
-interface _ErrorConstructor extends ErrorConstructor {
-  // I18nErrorBase クラスのインスタンスを識別するシンボルです。
-  // このプロパティーは実際には定義されませんが、型定義に含めることにより、`setErrorMessage` 関数に I18nErrorBase を継承しないクラスが入力されることを防ぐ役割をします。
-  /**
-   * @internal
-   */
-  readonly [I18N_ERROR_BASE_SYMBOL]: never;
+function getPrefix(ctor: unknown): string | undefined {
+  if (typeof ctor === "function" && "prefix" in ctor && typeof ctor.prefix === "string") {
+    return ctor.prefix;
+  }
+
+  return undefined;
 }
 
 /**
@@ -62,11 +56,11 @@ interface _ErrorConstructor extends ErrorConstructor {
  */
 export default class I18nErrorBase<
   TMeta extends ErrorMeta | undefined = ErrorMeta | undefined,
-> extends (Error as _ErrorConstructor) {
+> extends Error {
   /**
    * [API Reference](https://tai-kun.github.io/i18n-error-base/api/#static-props)
    */
-  static prefix?: string;
+  public static prefix?: string;
 
   /**
    * [API Reference](https://tai-kun.github.io/i18n-error-base/api/#instance-props)
@@ -79,39 +73,50 @@ export default class I18nErrorBase<
   public meta: TMeta;
 
   /**
+   * @internal
+   */
+  declare private readonly _i18nErrorBaseBrand: never;
+
+  /**
    * [API Reference](https://tai-kun.github.io/i18n-error-base/api/#constructor)
    */
   public constructor(...params: I18nErrorBaseParams<TMeta>) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 条件型タプル I18nErrorBaseParams<TMeta> は未解決の型パラメーターに対して自動絞り込みできないため明示します。
     const [meta, message, options] = (
       typeof params[0] === "string" || typeof params[0] === "function"
         ? [undefined, ...params]
         : params
     ) as [meta: TMeta, message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined];
 
-    // メッセージは Object.defineProperty にて再定義するため、ここでは空文字を渡します。
-    super("", options);
+    super("");
 
-    // 古い JavaScript 環境で cause プロパティーがサポートされていない場合のポリフィル処理です。
-    if (!("cause" in this) && options && "cause" in options) {
-      this.cause = options.cause;
+    // ES2020 ターゲットでは Error の第 2 引数に依存せず、仕様どおり非列挙の cause プロパティーを定義します。
+    if (options !== undefined && "cause" in options) {
+      Object.defineProperty(this, "cause", {
+        value: options.cause,
+        writable: true,
+        enumerable: false,
+        configurable: true,
+      });
     }
 
     this.meta = meta;
 
-    // message プロパティーを動的に定義します。これにより、 message へのアクセス時に動的に翻訳ロジックが実行されます。
     let defaultMessage: string | undefined;
     Object.defineProperty(this, "message", {
       get: () => {
-        // グローバルな設定から言語を取得します。デフォルトは英語です。
         const { lang = "en" } = getGlobalConfig();
-        // 言語とクラスの種類に応じたメッセージマップを探索し、翻訳メッセージがあればそれを返します。デフォルトはコンストラクター作成時に設定されたメッセージです。
-        const newMessage =
-          getMessageMap().get(this.constructor)?.get(lang)?.(this.meta) ??
+        const factory = getMessageMap().get(this.constructor)?.get(lang);
+        const resolvedMessage =
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 同一コンストラクターに紐づく登録済みファクトリーは TMeta を受け取ります。
+          factory?.(this.meta as never) ??
           (defaultMessage ??= typeof message === "function" ? message(meta) : message);
 
-        const prefix = (this.constructor as typeof I18nErrorBase).prefix;
+        const prefix = getPrefix(this.constructor);
 
-        return prefix ? `${prefix}${String(newMessage)}` : String(newMessage);
+        return prefix !== undefined && prefix !== ""
+          ? `${prefix}${String(resolvedMessage)}`
+          : String(resolvedMessage);
       },
       enumerable: true,
     });

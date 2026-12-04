@@ -1,17 +1,11 @@
 import getMessageMap from "./_get-message-map.js";
-import type { I18N_ERROR_BASE_SYMBOL } from "./_i18n-error-base-symbol.types.js";
 import type { default as I18nErrorBase } from "./i18n-error-base.js";
 
 /**
  * [API Reference](https://tai-kun.github.io/i18n-error-base/api/#i18n-error-base-constructor)
  */
 export interface I18nErrorBaseConstructor {
-  /**
-   * @internal
-   */
-  readonly [I18N_ERROR_BASE_SYMBOL]: never;
-
-  new (...args: any): I18nErrorBase;
+  new (...args: never[]): I18nErrorBase;
 }
 
 /**
@@ -29,16 +23,13 @@ export default function setErrorMessage<TReference extends I18nErrorBaseConstruc
     map.set(reference, store);
   }
 
-  if (typeof message !== "function") {
-    const text = message;
-    message = () => text;
-  }
+  const factory: (meta: never) => string = typeof message === "function" ? message : () => message;
 
   if (typeof lang === "string") {
-    store.set(lang, message);
+    store.set(lang, factory);
   } else {
     for (const item of lang) {
-      store.set(item, message);
+      store.set(item, factory);
     }
   }
 }
