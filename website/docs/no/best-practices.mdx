@@ -1,0 +1,121 @@
+---
+title: Beste praksis
+description: Tre retningslinjer for å utforme offentlige feilklasser.
+---
+
+## Ikke ta meldingen som konstruktørargument [#no-message-argument]
+
+`message` løses ved hver lesing fra Valibots `lang` og registreringene som gjøres med `setErrorMessage`. Hvis konstruktøren til en offentlig konkret feilklasse tar en meldingsstreng eller meldingsfabrikk som argument, låser den som kaller ordlyden, og den blir inkonsistent med språkbytter og registrerte meldinger.
+
+Lås standardmeldingen i klassen, og bruk `setErrorMessage` for oversettelser og overstyringer.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Unngå en konstruktør som lar den som kaller, sende meldingen.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+Selve konstruktøren til basisklassen `I18nErrorBase` godtar en standardmelding for uregistrerte språk som argumentet `message`. Retningslinjen i dette avsnittet gjelder utformingen av offentlige konkrete klasser, ikke API-spesifikasjonen til basisklassen.
+:::
+
+## Definer en metadatatype [#define-meta-type]
+
+Når en feil har metadata, definer en navngitt skrivebeskyttet type i stedet for en anonym inline-type, og send den som typeargument til `I18nErrorBase<ExampleErrorMeta>`. Ved å eksportere typen som del av det offentlige API-et kan den som kaller, og fabrikker registrert med `setErrorMessage`, gjenbruke den.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Unngå å skrive en anonym inline-type direkte på klassen eller konstruktøren.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Når en feil ikke har metadata, bruk `I18nErrorBase<undefined>`. Typebegrensningen til `TMeta` er `ErrorMeta | undefined`; ved å angi `undefined` får du konstruktørformen der `meta` kan utelates.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## Ta høyst ett konstruktørargument [#single-argument]
+
+Begrens konstruktøren til ett argument. Når du kombinerer metadata med `ErrorOptions`, definer en separat args-type.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+Destrukturer metadataene og send resten som `ErrorOptions` til det tredje argumentet til `super`. Med ett argument unngår du å endre rekkefølgen på posisjonsargumenter og å skape brytende endringer når metadatfelt legges til senere. Det komponerer også naturlig med `ErrorOptions`.
+
+Unngå en konstruktør som tar metadata og `ErrorOptions` som separate posisjonsargumenter.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+For en feil uten metadata er `(options?: ErrorOptions)` ett argument og er derfor tillatt.
+
+:::tip
+Se [API-referansen](/api#constructor) for spesifikasjonen av konstruktøren til basisklassen og [Bruk](/usage) for flyten fra definisjon til språkbytte.
+:::

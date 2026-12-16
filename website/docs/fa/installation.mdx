@@ -1,0 +1,32 @@
+---
+title: نصب
+description: روش نصب i18n-error-base و نیازمندی‌های اجرایی.
+---
+
+## پیش‌نیازها [#requirements]
+
+- محیط اجرایی که بتواند ماژول‌های ES را مدیریت کند، مانند Node.js
+- `valibot` به‌عنوان وابستگی معمولی به‌طور خودکار نصب می‌شود و نسخه‌های پشتیبانی‌شده `>=0.28.0 <2.0.0` هستند
+
+`message` از `lang` در `getGlobalConfig()` والیبوت پیروی می‌کند.
+
+## نصب [#installation]
+
+```package-install
+npm i i18n-error-base
+```
+
+:::warning[توجه به وابستگی]
+`valibot` به‌عنوان وابستگی به‌طور خودکار نصب می‌شود، اما باندل نمی‌شود. نسخه‌های پشتیبانی‌شده `>=0.28.0 <2.0.0` هستند.
+:::
+
+## ایمپورت [#import]
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+import type { ErrorMeta, ErrorOptions, I18nErrorBaseParams, MessageFactory } from "i18n-error-base";
+```
+
+## گام‌های بعدی [#next-steps]
+
+برای مبانی تعریف و جابه‌جایی، [طرز استفاده](/usage) را ببینید.

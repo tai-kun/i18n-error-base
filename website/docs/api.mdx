@@ -41,7 +41,7 @@ class MyError extends I18nErrorBase<{ code: string }> {}
 new MyError(meta, message, options?)
 ```
 
-`TMeta` が `undefined` なら `meta` を省略できます。
+`TMeta` が `undefined` を含む場合、`meta` を省略できます。
 
 ```ts
 new MyError(message, options?)
@@ -103,12 +103,14 @@ type ErrorMeta = {
 
 ```ts
 type ErrorOptions =
-  ConstructorParameters<typeof Error> extends [
-    message?: unknown,
-    options?: (infer TOptions) | undefined,
-  ]
-    ? TOptions
-    : { readonly cause?: unknown };
+  ConstructorParameters<typeof Error> extends [message?: unknown]
+    ? { readonly cause?: unknown }
+    : ConstructorParameters<typeof Error> extends [
+          message?: unknown,
+          options?: (infer TOptions) | undefined,
+        ]
+      ? TOptions
+      : { readonly cause?: unknown };
 ```
 
 `Error` 第 2 引数から導出した型です。`cause` を渡せます。
@@ -129,20 +131,20 @@ interface MessageFactory<TMeta extends ErrorMeta | undefined = ErrorMeta | undef
 
 ```ts
 type I18nErrorBaseParams<TMeta extends ErrorMeta | undefined = ErrorMeta | undefined> =
-  [TMeta] extends [undefined]
+  TMeta extends undefined
     ?
         | [message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined]
         | [meta: undefined, message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined]
     : [meta: TMeta, message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined];
 ```
 
-`undefined` のときだけ `meta` を省略できます。
+`undefined` を含む場合、`meta` を省略できます。
 
 ### `I18nErrorBaseConstructor` [#i18n-error-base-constructor]
 
 ```ts
 interface I18nErrorBaseConstructor {
-  new (...args: any): I18nErrorBase;
+  new (...args: any[]): I18nErrorBase;
 }
 ```
 

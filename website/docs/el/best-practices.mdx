@@ -1,0 +1,121 @@
+---
+title: Βέλτιστες πρακτικές
+description: Τρεις οδηγίες για τον σχεδιασμό δημόσιων κλάσεων σφάλματος.
+---
+
+## Μην λαμβάνετε το μήνυμα ως όρισμα του κατασκευαστή [#no-message-argument]
+
+Το `message` επιλύεται σε κάθε ανάγνωση από τη `lang` του Valibot και τις καταχωρήσεις που γίνονται με το `setErrorMessage`. Αν ο κατασκευαστής μιας δημόσιας συγκεκριμένης κλάσης σφάλματος λαμβάνει ως όρισμα μια συμβολοσειρά μηνύματος ή μια συνάρτηση δημιουργίας μηνύματος, η πλευρά κλήσης παγιώνει τη διατύπωση, κάτι που ασυμφωνεί με την εναλλαγή γλώσσας και τα καταχωρημένα μηνύματα.
+
+Καθορίστε το προεπιλεγμένο μήνυμα μέσα στην κλάση και χρησιμοποιήστε το `setErrorMessage` για μεταφράσεις και αντικαταστάσεις.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Αποφύγετε κατασκευαστή που επιτρέπει στην πλευρά κλήσης να περνά το μήνυμα.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+Ο ίδιος ο κατασκευαστής της βασικής κλάσης `I18nErrorBase` δέχεται ως όρισμα `message` ένα προεπιλεγμένο μήνυμα για μη καταχωρημένες γλώσσες. Η οδηγία αυτής της ενότητας αφορά τον σχεδιασμό δημόσιων συγκεκριμένων κλάσεων, όχι την προδιαγραφή API της βασικής κλάσης.
+:::
+
+## Ορίστε τύπο μεταδεδομένων [#define-meta-type]
+
+Όταν ένα σφάλμα φέρει μεταδεδομένα, ορίστε έναν επώνυμο τύπο μόνο για ανάγνωση αντί για ανώνυμο ενσωματωμένο τύπο και περάστε τον ως όρισμα τύπου του `I18nErrorBase<ExampleErrorMeta>`. Η εξαγωγή του τύπου ως μέρους του δημόσιου API επιτρέπει στην πλευρά κλήσης και στις συναρτήσεις δημιουργίας που καταχωρούνται με το `setErrorMessage` να τον επαναχρησιμοποιήσουν.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Αποφύγετε να γράφετε ανώνυμο ενσωματωμένο τύπο απευθείας στην κλάση ή στον κατασκευαστή.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Όταν ένα σφάλμα δεν έχει μεταδεδομένα, χρησιμοποιήστε `I18nErrorBase<undefined>`. Ο περιορισμός τύπου του `TMeta` είναι `ErrorMeta | undefined`· με `undefined` παίρνετε τη μορφή κατασκευαστή όπου το `meta` μπορεί να παραλειφθεί.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## Ένα το πολύ όρισμα στον κατασκευαστή [#single-argument]
+
+Περιορίστε τον κατασκευαστή σε ένα όρισμα. Όταν συνδυάζετε μεταδεδομένα με `ErrorOptions`, ορίστε ξεχωριστό τύπο args.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+Αποδομήστε τα μεταδεδομένα και περάστε τα υπόλοιπα ως `ErrorOptions` στο τρίτο όρισμα του `super`. Η χρήση ενός ορίσματος αποφεύγει την αναδιάταξη θέσεων ορισμάτων και αλλαγές που σπάνε συμβατότητα όταν προστεθούν πεδία μεταδεδομένων αργότερα. Συνδυάζεται επίσης φυσικά με το `ErrorOptions`.
+
+Αποφύγετε κατασκευαστή που λαμβάνει μεταδεδομένα και `ErrorOptions` ως ξεχωριστά θέσιμα ορίσματα.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+Για σφάλμα χωρίς μεταδεδομένα, το `(options?: ErrorOptions)` έχει ένα όρισμα και επιτρέπεται.
+
+:::tip
+Δείτε την [Αναφορά API](/api#constructor) για την προδιαγραφή του κατασκευαστή της βασικής κλάσης και τη [Χρήση](/usage) για τη ροή από τον ορισμό έως την εναλλαγή.
+:::

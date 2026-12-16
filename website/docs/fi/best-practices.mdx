@@ -1,0 +1,121 @@
+---
+title: Parhaat käytännöt
+description: Kolme ohjetta julkisten virheluokkien suunnitteluun.
+---
+
+## Älä ota viestiä rakentajan argumentiksi [#no-message-argument]
+
+`message` ratkaistaan jokaisella lukukerralla Valibotin `lang`-arvosta ja `setErrorMessage`-funktiolla tehdyistä rekisteröinneistä. Jos julkisen konkreettisen virheluokan rakentaja ottaa argumentiksi viestimerkkijonon tai viestin luontifunktion, kutsuja kiinnittää sanamuodon, jolloin se on ristiriidassa kielen vaihtamisen ja rekisteröityjen viestien kanssa.
+
+Kiinnitä oletusviesti luokan sisään ja käytä `setErrorMessage`-funktiota käännöksiin ja ohituksiin.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Vältä rakentajaa, joka sallii kutsujan välittää viestin.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+`I18nErrorBase`-perusluokan rakentaja itsessään ottaa `message`-argumenttina oletusviestin rekisteröimättömille kielille. Tämän osion ohje koskee julkisten konkreettisten luokkien suunnittelua, ei perusluokan API-määritystä.
+:::
+
+## Määritä metatietotyyppi [#define-meta-type]
+
+Kun virheellä on metatietoja, määritä nimetty readonly-tyyppi anonyymin rivissä olevan tyypin sijaan ja välitä se `I18nErrorBase<ExampleErrorMeta>`-tyypin tyyppiargumenttina. Kun tyyppi viedään julkisen API:n osana, kutsujat ja `setErrorMessage`-funktiolla rekisteröidyt luontifunktiot voivat käyttää sitä uudelleen.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Vältä anonyymin rivissä olevan tyypin kirjoittamista suoraan luokkaan tai rakentajaan.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Kun virheellä ei ole metatietoja, käytä `I18nErrorBase<undefined>`-tyyppiä. `TMeta`-tyypin rajoite on `ErrorMeta | undefined`; kun annat `undefined`, saat rakentajamuodon, jossa `meta` voidaan jättää pois.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## Käytä enintään yhtä rakentajan argumenttia [#single-argument]
+
+Rajoita rakentaja yhteen argumenttiin. Kun yhdistät metatiedot ja `ErrorOptions`-valinnat, määritä erillinen args-tyyppi.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+Pura metatiedot ja välitä loput `ErrorOptions`-valintoina `super`-kutsun kolmanteen argumenttiin. Yhden argumentin käyttö välttää positionaalisten argumenttien järjestyksen muuttamisen ja rikkovat muutokset, jos metatietokenttiä lisätään myöhemmin. Se yhdistyy myös luonnollisesti `ErrorOptions`-valintoihin.
+
+Vältä rakentajaa, joka ottaa metatiedot ja `ErrorOptions`-valinnat erillisinä positionaalisina argumentteina.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+Virheelle ilman metatietoja `(options?: ErrorOptions)` on yksi argumentti, joten se on sallittu.
+
+:::tip
+Katso perusluokan rakentajan määritys [API-viitteestä](/api#constructor) ja kulku määrittämisestä kielen vaihtamiseen [käyttöohjeesta](/usage).
+:::

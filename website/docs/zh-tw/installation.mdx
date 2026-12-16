@@ -1,0 +1,32 @@
+---
+title: 安裝
+description: i18n-error-base 的安裝方式與運作需求。
+---
+
+## 執行需求 [#requirements]
+
+- 可處理 ES 模組的執行環境，例如 Node.js
+- `valibot` 會作為一般相依套件自動安裝，支援版本為 `>=0.28.0 <2.0.0`
+
+`message` 遵循 Valibot `getGlobalConfig()` 的 `lang`。
+
+## 安裝 [#installation]
+
+```package-install
+npm i i18n-error-base
+```
+
+:::warning[注意相依套件]
+`valibot` 會作為相依套件自動安裝，但不會綑綁。支援版本為 `>=0.28.0 <2.0.0`。
+:::
+
+## 匯入 [#import]
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+import type { ErrorMeta, ErrorOptions, I18nErrorBaseParams, MessageFactory } from "i18n-error-base";
+```
+
+## 下一步驟 [#next-steps]
+
+參見[使用方式](/usage)，了解定義與切換基礎。

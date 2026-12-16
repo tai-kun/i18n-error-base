@@ -1,0 +1,32 @@
+---
+title: การติดตั้ง
+description: วิธีติดตั้ง i18n-error-base และข้อกำหนดการทำงาน
+---
+
+## ข้อกำหนด [#requirements]
+
+- สภาพแวดล้อมรันไทม์ที่รองรับ ES โมดูล เช่น Node.js
+- `valibot` ถูกติดตั้งอัตโนมัติเป็น dependency ปกติ โดยรองรับเวอร์ชัน `>=0.28.0 <2.0.0`
+
+`message` จะตาม `lang` จาก `getGlobalConfig()` ของ Valibot
+
+## การติดตั้ง [#installation]
+
+```package-install
+npm i i18n-error-base
+```
+
+:::warning[ข้อควรระวังเกี่ยวกับ dependency]
+`valibot` ถูกติดตั้งอัตโนมัติเป็น dependency แต่ไม่ได้ถูก bundle รองรับเวอร์ชัน `>=0.28.0 <2.0.0`
+:::
+
+## การ import [#import]
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+import type { ErrorMeta, ErrorOptions, I18nErrorBaseParams, MessageFactory } from "i18n-error-base";
+```
+
+## ขั้นตอนถัดไป [#next-steps]
+
+ดู[การใช้งาน](/usage)สำหรับพื้นฐานการกำหนดและการสลับ

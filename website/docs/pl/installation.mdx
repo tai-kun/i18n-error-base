@@ -1,0 +1,32 @@
+---
+title: Instalacja
+description: Sposób instalacji pakietu i18n-error-base i wymagania.
+---
+
+## Wymagania [#requirements]
+
+- Środowisko wykonawcze obsługujące moduły ES, np. Node.js
+- `valibot` jest instalowany automatycznie jako zwykła zależność; obsługiwane wersje to `>=0.28.0 <2.0.0`
+
+`message` podąża za `lang` z `getGlobalConfig()` Valibotu.
+
+## Instalacja [#installation]
+
+```package-install
+npm i i18n-error-base
+```
+
+:::warning[Uwaga dotycząca zależności]
+`valibot` jest instalowany automatycznie jako zależność, ale nie jest dołączany do pakietu. Obsługiwane wersje to `>=0.28.0 <2.0.0`.
+:::
+
+## Import [#import]
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+import type { ErrorMeta, ErrorOptions, I18nErrorBaseParams, MessageFactory } from "i18n-error-base";
+```
+
+## Następne kroki [#next-steps]
+
+Definiowanie i przełączanie omówiono w [Użyciu](/usage).

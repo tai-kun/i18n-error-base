@@ -1,0 +1,32 @@
+---
+title: Asennus
+description: i18n-error-base-paketin asennustapa ja toimintaedellytykset.
+---
+
+## Vaatimukset [#requirements]
+
+- Suoritusympäristö, joka tukee ES-moduuleja, kuten Node.js
+- `valibot` asennetaan automaattisesti tavallisena riippuvuutena, ja tuetut versiot ovat `>=0.28.0 <2.0.0`
+
+`message` noudattaa Valibotin `getGlobalConfig()`-funktion `lang`-arvoa.
+
+## Asennus [#installation]
+
+```package-install
+npm i i18n-error-base
+```
+
+:::warning[Huomio riippuvuudesta]
+`valibot` asennetaan automaattisesti riippuvuutena, mutta sitä ei niputeta mukaan. Tuetut versiot ovat `>=0.28.0 <2.0.0`.
+:::
+
+## Tuonti [#import]
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+import type { ErrorMeta, ErrorOptions, I18nErrorBaseParams, MessageFactory } from "i18n-error-base";
+```
+
+## Seuraavat vaiheet [#next-steps]
+
+Katso [käyttöohjeesta](/usage) määrittämisen ja kielen vaihtamisen perusteet.

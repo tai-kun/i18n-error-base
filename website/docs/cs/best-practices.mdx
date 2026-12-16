@@ -1,0 +1,121 @@
+---
+title: Osvědčené postupy
+description: Tři zásady pro návrh veřejných chybových tříd.
+---
+
+## Nepřijímejte zprávu jako argument konstruktoru [#no-message-argument]
+
+`message` se při každém čtení vyhodnocuje z jazyka `lang` Valibotu a registrací provedených pomocí `setErrorMessage`. Pokud konstruktor veřejné konkrétní chybové třídy přijímá jako argument řetězec zprávy nebo funkci pro tvorbu zprávy, volající zafixují znění, které přestane být konzistentní s přepínáním jazyka a registrovanými zprávami.
+
+Výchozí zprávu fixujte uvnitř třídy a pro překlady a přepisy používejte `setErrorMessage`.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Vyhněte se konstruktoru, který umožňuje volajícím předat zprávu.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+Konstruktor samotné základní třídy `I18nErrorBase` přijímá výchozí zprávu pro neregistrované jazyky jako svůj argument `message`. Zásada v této části se týká návrhu veřejných konkrétních tříd, nikoli specifikace API základní třídy.
+:::
+
+## Definujte typ metadat [#define-meta-type]
+
+Když chyba nese metadata, definujte pojmenovaný typ jen pro čtení místo anonymního inline typu a předejte jej jako typový argument `I18nErrorBase<ExampleErrorMeta>`. Export typu jako součásti veřejného API umožní volajícím i funkcím registrovaným přes `setErrorMessage` jej znovu použít.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Vyhněte se psaní anonymního inline typu přímo na třídě nebo konstruktoru.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Když chyba nemá metadata, použijte `I18nErrorBase<undefined>`. Typové omezení `TMeta` je `ErrorMeta | undefined`; zadáním `undefined` získáte formu konstruktoru, ve které lze `meta` vynechat.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## Používejte nejvýše jeden argument konstruktoru [#single-argument]
+
+Omezte konstruktor na jeden argument. Při kombinaci metadat s `ErrorOptions` definujte samostatný typ argumentů.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+Destrukturalizujte metadata a zbytek předejte jako `ErrorOptions` třetím argumentem `super`. Sjednocením do jednoho argumentu se při pozdějším přidání polí do metadat vyhnete změně pořadí pozičních argumentů a tím i zpětně nekompatibilním změnám. Přirozeně se to také skládá s `ErrorOptions`.
+
+Vyhněte se konstruktoru, který přijímá metadata a `ErrorOptions` jako oddělené poziční argumenty.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+U chyby bez metadat je `(options?: ErrorOptions)` jeden argument, a je tedy povolená.
+
+:::tip
+Specifikaci konstruktoru základní třídy najdete v [Referenční příručce API](/api#constructor) a postup od definice po přepínání v části [Použití](/usage).
+:::

@@ -1,0 +1,121 @@
+---
+title: সেরা অনুশীলন
+description: পাবলিক এরর ক্লাস ডিজাইন করার সময় ৩টি নির্দেশনা।
+---
+
+## কনস্ট্রাক্টর আর্গুমেন্ট হিসেবে বার্তা নেবেন না [#no-message-argument]
+
+`message` প্রতিটি পাঠের সময় Valibot-এর `lang` এবং `setErrorMessage` দিয়ে করা নিবন্ধন থেকে রিজলভ হয়। পাবলিক কনক্রিট এরর ক্লাসের কনস্ট্রাক্টর যদি আর্গুমেন্ট হিসেবে বার্তার স্ট্রিং বা বার্তা তৈরির ফাংশন নেয়, তবে ডাক-পক্ষ শব্দবিন্যাস স্থির করে ফেলে, ফলে তা ভাষা বদল ও নিবন্ধিত বার্তার সাথে অসংগতিপূর্ণ হয়ে পড়ে।
+
+ডিফল্ট বার্তা ক্লাসের ভেতরে স্থির করুন, আর অনুবাদ ও ওভাররাইটের জন্য `setErrorMessage` ব্যবহার করুন।
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+যে কনস্ট্রাক্টর ডাক-পক্ষকে বার্তা দিতে দেয় তা এড়ান।
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+`I18nErrorBase` বেস ক্লাসের কনস্ট্রাক্টর নিজেই অনিবন্ধিত ভাষার ডিফল্ট বার্তা `message` আর্গুমেন্ট হিসেবে নেয়। এই অংশের নির্দেশনা বেস ক্লাসের API বিবরণ নয়, বরং পাবলিক কনক্রিট ক্লাসের ডিজাইন সম্পর্কিত।
+:::
+
+## মেটাডেটা টাইপ সংজ্ঞায়িত করুন [#define-meta-type]
+
+এররে মেটাডেটা থাকলে অ্যানোনিমাস ইনলাইন টাইপের বদলে নামযুক্ত রিড-অনলি টাইপ সংজ্ঞায়িত করুন এবং সেটি `I18nErrorBase<ExampleErrorMeta>`-এর টাইপ আর্গুমেন্ট হিসেবে দিন। পাবলিক API হিসেবে টাইপ export করলে ডাক-পক্ষ ও `setErrorMessage`-এ নিবন্ধিত ফাংশন তা পুনরায় ব্যবহার করতে পারে।
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+ক্লাস বা কনস্ট্রাক্টরে সরাসরি অ্যানোনিমাস ইনলাইন টাইপ লেখা এড়ান।
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+মেটাডেটা না থাকলে `I18nErrorBase<undefined>` ব্যবহার করুন। `TMeta`-এর টাইপ সীমাবদ্ধতা `ErrorMeta | undefined`; `undefined` দিলে এমন কনস্ট্রাক্টর রূপ পাওয়া যায় যেখানে `meta` বাদ দেওয়া যায়।
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## কনস্ট্রাক্টর আর্গুমেন্ট একটি করুন [#single-argument]
+
+কনস্ট্রাক্টরের আর্গুমেন্ট সর্বোচ্চ একটি রাখুন। মেটাডেটা ও `ErrorOptions` একসাথে করার সময় আলাদা args টাইপ সংজ্ঞায়িত করুন।
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+মেটাডেটা ডিস্ট্রাকচার করুন এবং বাকিটা `ErrorOptions` হিসেবে `super`-এর ৩য় আর্গুমেন্টে দিন। একটি আর্গুমেন্টে একত্র করলে পরে মেটাডেটায় নতুন ফিল্ড যোগ করলেও পজিশনাল আর্গুমেন্টের ক্রম বদলাতে হয় না এবং ব্রেকিং চেঞ্জ এড়ানো যায়। এটি `ErrorOptions`-এর সাথে স্বাভাবিকভাবেই মিশেও যায়।
+
+মেটাডেটা ও `ErrorOptions` আলাদা পজিশনাল আর্গুমেন্ট হিসেবে নেওয়া কনস্ট্রাক্টর এড়ান।
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+মেটাডেটা না থাকা এররের `(options?: ErrorOptions)` এক আর্গুমেন্ট হওয়ায় গ্রহণযোগ্য।
+
+:::tip
+বেস ক্লাসের কনস্ট্রাক্টরের বিবরণের জন্য [API রেফারেন্স](/api#constructor), আর সংজ্ঞা থেকে বদল পর্যন্ত ধারার জন্য [ব্যবহারবিধি](/usage) দেখুন।
+:::

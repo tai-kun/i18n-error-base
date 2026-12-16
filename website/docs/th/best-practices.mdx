@@ -1,0 +1,121 @@
+---
+title: แนวปฏิบัติที่ดีที่สุด
+description: แนวทาง 3 ข้อสำหรับการออกแบบคลาสข้อผิดพลาดสาธารณะ
+---
+
+## อย่ารับข้อความเป็นอาร์กิวเมนต์คอนสตรักเตอร์ [#no-message-argument]
+
+`message` จะถูก resolve ทุกครั้งที่อ่านจาก `lang` ของ Valibot และการลงทะเบียนที่ทำผ่าน `setErrorMessage` หากคลาสข้อผิดพลาดคอนกรีตสาธารณะรับข้อความหรือฟังก์ชันสร้างข้อความเป็นอาร์กิวเมนต์คอนสตรักเตอร์ ผู้เรียกจะตรึงข้อความไว้ ทำให้ไม่สอดคล้องกับการสลับภาษาและข้อความที่ลงทะเบียน
+
+ให้ตรึงข้อความเริ่มต้นไว้ในคลาส และใช้ `setErrorMessage` สำหรับการแปลและการแทนที่
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+หลีกเลี่ยงคอนสตรักเตอร์ที่ให้ผู้เรียกส่งข้อความเข้ามา
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+คอนสตรักเตอร์ของคลาสพื้นฐาน `I18nErrorBase` เองรับข้อความเริ่มต้นสำหรับภาษาที่ยังไม่ลงทะเบียนเป็นอาร์กิวเมนต์ `message` แนวทางในหัวข้อนี้เกี่ยวกับการออกแบบคลาสคอนกรีตสาธารณะ ไม่ใช่ข้อกำหนด API ของคลาสพื้นฐาน
+:::
+
+## กำหนดชนิดของ metadata [#define-meta-type]
+
+เมื่อมี metadata ให้กำหนดชนิดแบบอ่านอย่างเดียวที่มีชื่อแทนชนิด inline แบบไม่ระบุชื่อ และส่งเป็นอาร์กิวเมนต์ชนิดของ `I18nErrorBase<ExampleErrorMeta>` การ export ชนิดเป็นส่วนหนึ่งของ API สาธารณะช่วยให้ผู้เรียกและฟังก์ชันสร้างที่ลงทะเบียนด้วย `setErrorMessage` นำกลับมาใช้ได้
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+หลีกเลี่ยงการเขียนชนิด inline แบบไม่ระบุชื่อลงบนคลาสหรือคอนสตรักเตอร์โดยตรง
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+เมื่อไม่มี metadata ให้ใช้ `I18nErrorBase<undefined>` ข้อจำกัดชนิดของ `TMeta` คือ `ErrorMeta | undefined` เมื่อระบุ `undefined` จะได้รูปแบบคอนสตรักเตอร์ที่ละ `meta` ได้
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## ใช้คอนสตรักเตอร์อาร์กิวเมนต์เดียว [#single-argument]
+
+จำกัดคอนสตรักเตอร์ให้มีไม่เกินหนึ่งอาร์กิวเมนต์ เมื่อรวม metadata กับ `ErrorOptions` ให้กำหนดชนิด args แยกต่างหาก
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+destructure metadata แล้วส่งส่วนที่เหลือเป็น `ErrorOptions` ไปยังอาร์กิวเมนต์ที่ 3 ของ `super` การใช้เพียงอาร์กิวเมนต์เดียวหลีกเลี่ยงการสลับลำดับอาร์กิวเมนต์และการเปลี่ยนแปลงแบบทำลายเมื่อเพิ่มฟิลด์ metadata ในภายหลัง และยังประกอบกับ `ErrorOptions` ได้อย่างเป็นธรรมชาติ
+
+หลีกเลี่ยงคอนสตรักเตอร์ที่รับ metadata และ `ErrorOptions` เป็นอาร์กิวเมนต์ตำแหน่งแยกกัน
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+สำหรับข้อผิดพลาดที่ไม่มี metadata `(options?: ErrorOptions)` มีอาร์กิวเมนต์เดียวจึงยอมรับได้
+
+:::tip
+ดู[ข้อมูลอ้างอิง API](/api#constructor)สำหรับข้อกำหนดคอนสตรักเตอร์ของคลาสพื้นฐาน และดู[การใช้งาน](/usage)สำหรับขั้นตอนตั้งแต่นิยามจนถึงการสลับภาษา
+:::

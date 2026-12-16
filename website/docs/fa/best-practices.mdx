@@ -1,0 +1,121 @@
+---
+title: بهترین شیوه‌ها
+description: سه راهنمای طراحی کلاس‌های خطای عمومی.
+---
+
+## پیام را به‌عنوان آرگومان سازنده دریافت نکنید [#no-message-argument]
+
+`message` در هر خواندن از `lang` والیبوت و ثبت‌های انجام‌شده با `setErrorMessage` حل می‌شود. اگر سازندهٔ کلاس خطای عینی عمومی رشتهٔ پیام یا تابع سازندهٔ پیام را به‌عنوان آرگومان دریافت کند، فراخوان متن را تثبیت می‌کند و این با جابه‌جایی زبان و پیام‌های ثبت‌شده ناسازگار می‌شود.
+
+پیام پیش‌فرض را داخل کلاس ثابت کنید و ترجمه و بازنویسی را با `setErrorMessage` انجام دهید.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+از سازنده‌ای که به فراخوان اجازهٔ سپردن پیام را می‌دهد بپرهیزید.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+سازندهٔ خود کلاس پایهٔ `I18nErrorBase` پیام پیش‌فرض برای زبان‌های ثبت‌نشده را به‌عنوان آرگومان `message` دریافت می‌کند. راهنمای این بخش به طراحی کلاس‌های عینی عمومی مربوط است، نه مشخصات API کلاس پایه.
+:::
+
+## نوع داده‌های همراه را تعریف کنید [#define-meta-type]
+
+وقتی خطا داده‌های همراه دارد، به‌جای نوع درون‌خطی بی‌نام یک نوع خواندنیِ نام‌دار تعریف کنید و آن را به‌عنوان آرگومان نوع به `I18nErrorBase<ExampleErrorMeta>` بدهید. خروجی گرفتن (export) نوع به‌عنوان بخشی از API عمومی به فراخوان‌ها و تابع‌های سازندهٔ ثبت‌شده با `setErrorMessage` امکان استفادهٔ مجدد می‌دهد.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+از نوشتن مستقیم نوع درون‌خطی بی‌نام روی کلاس یا سازنده بپرهیزید.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+وقتی خطا دادهٔ همراه ندارد، از `I18nErrorBase<undefined>` استفاده کنید. قید نوع `TMeta` برابر `ErrorMeta | undefined` است؛ مشخص کردن `undefined` شکل سازنده‌ای می‌دهد که در آن `meta` قابل حذف است.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## آرگومان‌های سازنده را یکی کنید [#single-argument]
+
+سازنده را به یک آرگومان محدود کنید. هنگام ترکیب داده‌های همراه با `ErrorOptions`، نوع args جداگانه‌ای تعریف کنید.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+داده‌های همراه را تجزیه (destructure) کنید و باقی را به‌عنوان `ErrorOptions` به آرگومان سوم `super` بفرستید. با جمع کردن در یک آرگومان، افزودن فیلدها به داده‌های همراه در آینده نیازی به تغییر ترتیب آرگومان‌ها ندارد و از تغییرات شکننده جلوگیری می‌شود. همچنین با `ErrorOptions` به‌طور طبیعی ترکیب می‌شود.
+
+از سازنده‌ای که داده‌های همراه و `ErrorOptions` را به‌صورت آرگومان‌های موضعی جدا می‌گیرد بپرهیزید.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+برای خطای بدون دادهٔ همراه، `(options?: ErrorOptions)` یک آرگومان دارد و مجاز است.
+
+:::tip
+برای مشخصات سازندهٔ کلاس پایه [مرجع API](/api#constructor) و برای روند تعریف تا جابه‌جایی [طرز استفاده](/usage) را ببینید.
+:::

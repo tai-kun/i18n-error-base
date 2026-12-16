@@ -1,0 +1,121 @@
+---
+title: Најбоље праксе
+description: Три смернице за пројектовање јавних класа грешака.
+---
+
+## Не примати поруку као аргумент конструктора [#no-message-argument]
+
+`message` се разрешава при сваком читању из Valibot `lang` и регистрација направљених помоћу `setErrorMessage`. Ако конструктор јавне конкретне класе грешке прима као аргумент стринг поруке или функцију за генерисање поруке, позивалац фиксира текст, који постаје неусклађен са променом језика и регистрованим порукама.
+
+Фиксирајте подразумевану поруку унутар класе, а за преводе и преписивања користите `setErrorMessage`.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Избегавајте конструктор који омогућава позиваоцу да проследи поруку.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+Сам конструктор основне класе `I18nErrorBase` прима подразумевану поруку за нерегистроване језике као аргумент `message`. Смерница у овом одељку односи се на пројектовање јавних конкретних класа, а не на спецификацију API-ја основне класе.
+:::
+
+## Дефинисати тип метаподатака [#define-meta-type]
+
+Када грешка носи метаподатке, дефинишите именовани тип само за читање уместо анонимног инлајн типа и проследите га као аргумент типа `I18nErrorBase<ExampleErrorMeta>`. Извоз типа као дела јавног API-ја омогућава позиваоцима и функцијама регистрованим преко `setErrorMessage` да га поново користе.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Избегавајте да анонимни инлајн тип пишете директно на класи или конструктору.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Када грешка нема метаподатке, користите `I18nErrorBase<undefined>`. Ограничење типа `TMeta` је `ErrorMeta | undefined`; навођењем `undefined` добијате облик конструктора у ком се `meta` може изоставити.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## Примати највише један аргумент конструктора [#single-argument]
+
+Ограничите конструктор на један аргумент. Када комбинујете метаподатке и `ErrorOptions`, дефинишите засебан тип args.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+Деструктурирајте метаподатке, а остатак проследите као `ErrorOptions` у трећи аргумент `super`. Коришћење једног аргумента избегава преуређивање позиционих аргумената и промене које руше компатибилност при каснијем додавању поља метаподатака. Такође се природно комбинује са `ErrorOptions`.
+
+Избегавајте конструктор који прима метаподатке и `ErrorOptions` као засебне позиционе аргументе.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+За грешку без метаподатака, `(options?: ErrorOptions)` има један аргумент и дозвољен је.
+
+:::tip
+Спецификацију конструктора основне класе погледајте у [АПИ референци](/api#constructor), а ток од дефинисања до промене у [употреби](/usage).
+:::

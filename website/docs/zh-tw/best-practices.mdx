@@ -1,0 +1,121 @@
+---
+title: 最佳實務
+description: 設計公開錯誤類別時的三項方針。
+---
+
+## 不要以建構函式參數接收訊息 [#no-message-argument]
+
+`message` 在每次讀取時會從 Valibot 的 `lang` 與 `setErrorMessage` 的註冊內容解析。若公開的具體錯誤類別之建構函式以訊息字串或訊息產生函式作為參數，呼叫端就會固定措辭，導致與語言切換及已註冊訊息不一致。
+
+請在類別內固定預設訊息，翻譯與覆寫則透過 `setErrorMessage` 進行。
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+不應採用的形式是讓呼叫端傳入訊息的建構函式。
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+`I18nErrorBase` 基底類別本身的建構函式會以 `message` 參數接收未註冊語言用的預設訊息。本節方針不是基底類別的 API 規格，而是關於公開具體類別的設計。
+:::
+
+## 定義中繼資料型別 [#define-meta-type]
+
+擁有中繼資料時，不要使用匿名的內嵌型別，請定義具名的唯讀型別，並傳遞給 `I18nErrorBase<ExampleErrorMeta>` 的型別參數。將型別作為公開 API export 後，呼叫端及 `setErrorMessage` 的產生函式即可重複使用。
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+不應採用的形式是直接在類別或建構函式中寫入匿名的內嵌型別。
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+沒有中繼資料時使用 `I18nErrorBase<undefined>`。`TMeta` 的型別約束為 `ErrorMeta | undefined`，指定 `undefined` 時會成為可省略 `meta` 的建構函式形式。
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## 建構函式參數只保留一個 [#single-argument]
+
+建構函式的參數最多一個。合成中繼資料與 `ErrorOptions` 時，另行定義 args 型別。
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+將中繼資料解構，剩餘部分作為 `ErrorOptions` 傳給 `super` 的第三個參數。彙整為單一參數後，日後即使在中繼資料新增欄位也不必改變參數順序，可避免破壞性變更。此外也能與 `ErrorOptions` 自然合成。
+
+不應採用的形式是以各自的位置參數分別接收中繼資料與 `ErrorOptions` 的建構函式。
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+沒有中繼資料的錯誤之 `(options?: ErrorOptions)` 只有一個參數，因此允許。
+
+:::tip
+基底類別建構函式的規格請參見 [API 參考](/api#constructor)，從定義到切換的流程請參見[使用方式](/usage)。
+:::

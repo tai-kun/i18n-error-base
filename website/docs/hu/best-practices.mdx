@@ -1,0 +1,121 @@
+---
+title: Bevált gyakorlatok
+description: Három irányelv nyilvános hibaosztályok tervezéséhez.
+---
+
+## Ne vegye át az üzenetet konstruktorargumentumként [#no-message-argument]
+
+A `message` minden olvasáskor a Valibot `lang` beállításából és a `setErrorMessage` segítségével létrehozott regisztrációkból oldódik fel. Ha egy nyilvános konkrét hibaosztály konstruktora üzenetsztringet vagy üzenetgeneráló függvényt vesz át argumentumként, a hívó oldal rögzíti a megfogalmazást, amely ellentmondásba kerül a nyelvváltással és a regisztrált üzenetekkel.
+
+Az alapértelmezett üzenetet az osztályon belül rögzítse, a fordításokhoz és felülírásokhoz pedig a `setErrorMessage` függvényt használja.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Kerülje azt a konstruktort, amely lehetővé teszi, hogy a hívó oldal átadja az üzenetet.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+Magának az `I18nErrorBase` osztálynak a konstruktora is elfogadja a nem regisztrált nyelvekhez használt alapértelmezett üzenetet `message` argumentumként. A fejezet irányelve a nyilvános konkrét osztályok tervezéséről szól, nem az osztály API-specifikációjáról.
+:::
+
+## Adjon meg metaadat-típust [#define-meta-type]
+
+Ha a hibához metaadatok tartoznak, anonim inline típus helyett adjon meg elnevezett, csak olvasható típust, és adja át az `I18nErrorBase<ExampleErrorMeta>` típusargumentumaként. A típus nyilvános API-ként történő exportálásával a hívó oldal és a `setErrorMessage` segítségével regisztrált függvények is felhasználhatják.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Kerülje az anonim inline típus közvetlen írását az osztályra vagy a konstruktorra.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Ha a hibának nincsenek metaadatai, használja az `I18nErrorBase<undefined>` formát. A `TMeta` típuskorlátja `ErrorMeta | undefined`; az `undefined` megadásával olyan konstruktorformát kap, amelyben a `meta` elhagyható.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## Legfeljebb egy konstruktorargumentumot használjon [#single-argument]
+
+Korlátozza a konstruktort egy argumentumra. Ha a metaadatokat az `ErrorOptions` típussal kombinálja, adjon meg külön args típust.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+Bontsa fel a metaadatokat, a többit pedig `ErrorOptions` típusúként adja át a `super` harmadik argumentumának. Az egyetlen argumentum elkerüli a pozíciós argumentumok sorrendjének megváltoztatását és a törő változásokat, ha később új metaadatmezők kerülnek be. Emellett természetesen kombinálható az `ErrorOptions` típussal is.
+
+Kerülje azt a konstruktort, amely a metaadatokat és az `ErrorOptions` típust külön pozíciós argumentumként veszi át.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+Metaadatok nélküli hibáknál az `(options?: ErrorOptions)` egyetlen argumentum, ezért megengedett.
+
+:::tip
+Az alaposztály konstruktorának specifikációját az [API-referenciában](/api#constructor), a definíciótól a váltásig tartó folyamatot pedig a [használat](/usage) oldalon találja.
+:::

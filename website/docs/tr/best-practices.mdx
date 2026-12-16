@@ -1,0 +1,121 @@
+---
+title: En İyi Uygulamalar
+description: Herkese açık hata sınıflarını tasarlamak için üç yönerge.
+---
+
+## Mesajı oluşturucu bağımsız değişkeni olarak almayın [#no-message-argument]
+
+`message`, her okumada Valibot'un `lang` değerinden ve `setErrorMessage` ile yapılan kayıtlardan çözülür. Herkese açık bir somut hata sınıfı mesaj dizesini veya mesaj fabrikasını oluşturucu bağımsız değişkeni olarak alırsa çağıran taraf ifadeyi sabitler; bu da dil değiştirme ve kayıtlı mesajlarla tutarsız hale gelir.
+
+Varsayılan mesajı sınıf içinde sabitleyin; çeviriler ve geçersiz kılmalar için `setErrorMessage` kullanın.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Çağıranın mesaj geçebilmesine izin veren oluşturucudan kaçının.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+`I18nErrorBase` temel sınıfının oluşturucusu, kayıtsız diller için varsayılan mesajı `message` bağımsız değişkeni olarak alır. Bu bölümdeki yönerge temel sınıfın API belirtimiyle değil, herkese açık somut sınıfların tasarımıyla ilgilidir.
+:::
+
+## Bir meta veri türü tanımlayın [#define-meta-type]
+
+Hata meta veri taşıdığında anonim satır içi tür yerine adlandırılmış salt okunur bir tür tanımlayın ve bunu `I18nErrorBase<ExampleErrorMeta>` tür bağımsız değişkeni olarak geçin. Türü herkese açık API'nin parçası olarak dışa aktarmak, çağıranların ve `setErrorMessage` ile kaydedilen fabrikaların onu yeniden kullanmasına olanak tanır.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Sınıf veya oluşturucu üzerinde doğrudan anonim satır içi tür yazmaktan kaçının.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Hata meta veri taşımadığında `I18nErrorBase<undefined>` kullanın. `TMeta` tür kısıtı `ErrorMeta | undefined` şeklindedir; `undefined` belirtmek `meta` değerinin atlanabildiği oluşturucu biçimini verir.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## En fazla bir oluşturucu bağımsız değişkeni kullanın [#single-argument]
+
+Oluşturucuyu tek bağımsız değişkenle sınırlayın. Meta veriyi `ErrorOptions` ile birleştirirken ayrı bir args türü tanımlayın.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+Meta veriyi parçalayın ve kalanını `ErrorOptions` olarak `super` işlevinin üçüncü bağımsız değişkenine geçin. Tek bağımsız değişken kullanmak, ileride meta veri alanları eklendiğinde konumsal bağımsız değişkenlerin sırasının değişmesini ve kırıcı değişiklikleri önler. Ayrıca `ErrorOptions` ile doğal biçimde birleştirilebilir.
+
+Meta veri ile `ErrorOptions` değerini ayrı konumsal bağımsız değişkenler olarak alan oluşturucudan kaçının.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+Meta veri taşımayan bir hata için `(options?: ErrorOptions)` tek bağımsız değişkenlidir ve izin verilir.
+
+:::tip
+Temel sınıf oluşturucusunun belirtimi için [API Referansı](/api#constructor), tanımdan değiştirmeye kadar olan akış için [Kullanım](/usage) bölümüne bakın.
+:::

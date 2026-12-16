@@ -1,0 +1,32 @@
+---
+title: Installasjon
+description: Slik installerer du i18n-error-base, og kravene for bruk.
+---
+
+## Krav [#requirements]
+
+- Et kjøremiljø som kan håndtere ES-moduler, f.eks. Node.js
+- `valibot` installeres automatisk som en vanlig avhengighet, med støttede versjoner `>=0.28.0 <2.0.0`
+
+`message` følger `lang` fra Valibots `getGlobalConfig()`.
+
+## Installasjon [#installation]
+
+```package-install
+npm i i18n-error-base
+```
+
+:::warning[Vær oppmerksom på avhengigheten]
+`valibot` installeres automatisk som en avhengighet, men buntes ikke. Støttede versjoner er `>=0.28.0 <2.0.0`.
+:::
+
+## Import [#import]
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+import type { ErrorMeta, ErrorOptions, I18nErrorBaseParams, MessageFactory } from "i18n-error-base";
+```
+
+## Neste trinn [#next-steps]
+
+Se [Bruk](/usage) for definisjon og grunnleggende språkbytte.

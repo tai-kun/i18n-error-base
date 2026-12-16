@@ -1,0 +1,32 @@
+---
+title: 설치
+description: i18n-error-base의 설치 방법과 동작 요구 사항입니다.
+---
+
+## 요구 사항 [#requirements]
+
+- Node.js 등 ES 모듈을 다룰 수 있는 실행 환경
+- `valibot`은 일반 의존성으로 자동 설치되며, 지원 버전은 `>=0.28.0 <2.0.0`입니다
+
+`message`는 Valibot `getGlobalConfig()`의 `lang`을 따릅니다.
+
+## 설치 [#installation]
+
+```package-install
+npm i i18n-error-base
+```
+
+:::warning[의존 패키지 주의]
+`valibot`은 의존 패키지로 자동 설치되지만 번들되지 않습니다. 지원 버전은 `>=0.28.0 <2.0.0`입니다.
+:::
+
+## 가져오기 [#import]
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+import type { ErrorMeta, ErrorOptions, I18nErrorBaseParams, MessageFactory } from "i18n-error-base";
+```
+
+## 다음 단계 [#next-steps]
+
+[사용법](/usage)에서 정의와 전환 기본을 확인하십시오.

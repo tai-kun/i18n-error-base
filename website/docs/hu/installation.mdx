@@ -1,0 +1,32 @@
+---
+title: Telepítés
+description: Az i18n-error-base telepítése és működési követelményei.
+---
+
+## Követelmények [#requirements]
+
+- ES modulokat kezelő futtatókörnyezet, például Node.js
+- A `valibot` rendes függőségként automatikusan települ, támogatott verziói pedig `>=0.28.0 <2.0.0`
+
+A `message` a Valibot `getGlobalConfig()` `lang` értékét követi.
+
+## Telepítés [#installation]
+
+```package-install
+npm i i18n-error-base
+```
+
+:::warning[Figyelem a függőségi csomagra]
+A `valibot` függőségként automatikusan települ, de nem kerül beépítésre a csomagba. A támogatott verziók: `>=0.28.0 <2.0.0`.
+:::
+
+## Importálás [#import]
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+import type { ErrorMeta, ErrorOptions, I18nErrorBaseParams, MessageFactory } from "i18n-error-base";
+```
+
+## Következő lépések [#next-steps]
+
+A definiálás és a váltás alapjait a [használat](/usage) oldalon találja.

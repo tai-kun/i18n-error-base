@@ -89,7 +89,7 @@ Do not use `new` directly; always inherit. Registrations are per-class, so paren
 :::
 
 :::tip
-See [Best Practices](/en/best-practices) for guidelines on designing public concrete classes.
+See [Best Practices](/best-practices) for guidelines on designing public concrete classes.
 :::
 
 ## Register messages [#register-message]
@@ -114,8 +114,8 @@ setErrorMessage(TestError, message, ["ja", "ko", "zh"]);
 
 Re-registering the same class and language overwrites. It applies only when the constructors at registration and lookup match, not via `instanceof`.
 
-:::warning[Watch out for access before registration]
-Reading `message` first fixes the default value. Register before creating instances.
+:::note
+`message` refers to the current language setting and registrations each time it is read. Calling `setErrorMessage` after creating an instance or reading `message` still applies to existing instances. For unregistered languages, the constructor's default message is returned.
 :::
 
 ## Switch languages [#switch-language]
@@ -201,4 +201,4 @@ setErrorMessage(MyError, "An error occurred", ["en", "en-US"]);
 
 Language codes are not normalized. `"en"` and `"en-US"` are separate keys, so register needed codes explicitly.
 
-See [Best Practices](/en/best-practices) for more on error class design.
+See [Best Practices](/best-practices) for more on error class design.

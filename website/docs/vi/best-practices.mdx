@@ -1,0 +1,121 @@
+---
+title: Thực hành tốt nhất
+description: Ba nguyên tắc để thiết kế error class công khai.
+---
+
+## Không nhận thông báo qua đối số constructor [#no-message-argument]
+
+`message` được giải quyết mỗi lần đọc từ `lang` của Valibot và các đăng ký được thực hiện bằng `setErrorMessage`. Nếu một concrete error class công khai nhận chuỗi thông báo hoặc hàm tạo thông báo làm đối số constructor, người gọi sẽ cố định nội dung và trở nên không nhất quán với việc chuyển ngôn ngữ và các thông báo đã đăng ký.
+
+Cố định thông báo mặc định trong class và dùng `setErrorMessage` cho bản dịch và ghi đè.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Tránh constructor cho phép người gọi truyền thông báo.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+Bản thân constructor của lớp cơ sở `I18nErrorBase` nhận thông báo mặc định cho ngôn ngữ chưa đăng ký làm đối số `message`. Nguyên tắc trong mục này liên quan đến thiết kế concrete class công khai, không phải đặc tả API của lớp cơ sở.
+:::
+
+## Định nghĩa type metadata [#define-meta-type]
+
+Khi lỗi có metadata, hãy định nghĩa một type chỉ đọc có tên thay vì type inline ẩn danh và truyền nó làm đối số type của `I18nErrorBase<ExampleErrorMeta>`. Export type như một phần của API công khai cho phép người gọi và các hàm factory đăng ký bằng `setErrorMessage` tái sử dụng nó.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Tránh viết trực tiếp type inline ẩn danh trên class hoặc constructor.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Khi lỗi không có metadata, dùng `I18nErrorBase<undefined>`. Ràng buộc type của `TMeta` là `ErrorMeta | undefined`; chỉ định `undefined` cho dạng constructor mà `meta` có thể được bỏ qua.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## Chỉ dùng một đối số constructor [#single-argument]
+
+Giới hạn constructor tối đa một đối số. Khi kết hợp metadata với `ErrorOptions`, hãy định nghĩa một type args riêng.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+Destructure metadata và truyền phần còn lại làm `ErrorOptions` vào đối số thứ 3 của `super`. Dùng một đối số giúp tránh phải sắp xếp lại các đối số vị trí và tránh thay đổi phá vỡ khi thêm trường metadata sau này. Nó cũng kết hợp tự nhiên với `ErrorOptions`.
+
+Tránh constructor nhận metadata và `ErrorOptions` làm các đối số vị trí riêng.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+Với lỗi không có metadata, `(options?: ErrorOptions)` chỉ có một đối số nên được chấp nhận.
+
+:::tip
+Xem [Tham chiếu API](/api#constructor) cho đặc tả constructor của lớp cơ sở và [Cách dùng](/usage) cho quy trình từ định nghĩa đến chuyển ngôn ngữ.
+:::

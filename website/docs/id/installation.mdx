@@ -1,0 +1,32 @@
+---
+title: Instalasi
+description: Cara memasang i18n-error-base dan persyaratan runtime.
+---
+
+## Persyaratan [#requirements]
+
+- Lingkungan runtime yang dapat menangani ES modul, seperti Node.js
+- `valibot` dipasang otomatis sebagai dependensi biasa, dengan versi yang didukung `>=0.28.0 <2.0.0`
+
+`message` mengikuti `lang` dari `getGlobalConfig()` Valibot.
+
+## Instalasi [#installation]
+
+```package-install
+npm i i18n-error-base
+```
+
+:::warning[Perhatian dependensi paket]
+`valibot` dipasang otomatis sebagai dependensi, tetapi tidak dibundel. Versi yang didukung adalah `>=0.28.0 <2.0.0`.
+:::
+
+## Impor [#import]
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+import type { ErrorMeta, ErrorOptions, I18nErrorBaseParams, MessageFactory } from "i18n-error-base";
+```
+
+## Langkah selanjutnya [#next-steps]
+
+Lihat [Penggunaan](/usage) untuk dasar definisi dan pengalihan.

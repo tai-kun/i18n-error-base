@@ -1,0 +1,121 @@
+---
+title: Bonnes pratiques
+description: Trois principes pour concevoir des classes d'erreur publiques.
+---
+
+## Ne pas recevoir le message comme argument du constructeur [#no-message-argument]
+
+`message` est résolu à chaque lecture à partir du `lang` de Valibot et des enregistrements effectués avec `setErrorMessage`. Si le constructeur d'une classe d'erreur concrète publique prend comme argument une chaîne de message ou une fonction de génération de message, l'appelant fige la formulation, ce qui devient incohérent avec le changement de langue et les messages enregistrés.
+
+Fixez le message par défaut à l'intérieur de la classe et utilisez `setErrorMessage` pour les traductions et les remplacements.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Évitez un constructeur qui permet à l'appelant de passer le message.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+Le constructeur de la classe de base `I18nErrorBase` elle-même accepte un message par défaut pour les langues non enregistrées comme argument `message`. Le principe de cette section concerne la conception des classes concrètes publiques, pas la spécification de l'API de la classe de base.
+:::
+
+## Définir un type de métadonnées [#define-meta-type]
+
+Lorsqu'une erreur porte des métadonnées, définissez un type readonly nommé plutôt qu'un type anonyme en ligne et passez-le comme argument de type de `I18nErrorBase<ExampleErrorMeta>`. Exporter le type dans le cadre de l'API publique permet aux appelants et aux fonctions génératrices enregistrées avec `setErrorMessage` de le réutiliser.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Évitez d'écrire un type anonyme en ligne directement sur la classe ou le constructeur.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Lorsqu'une erreur n'a pas de métadonnées, utilisez `I18nErrorBase<undefined>`. La contrainte de type de `TMeta` est `ErrorMeta | undefined` ; spécifier `undefined` donne la forme de constructeur où `meta` peut être omis.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## Prendre au plus un argument de constructeur [#single-argument]
+
+Limitez le constructeur à un seul argument. Lorsque vous combinez des métadonnées avec `ErrorOptions`, définissez un type args distinct.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+Déstructurez les métadonnées et passez le reste comme `ErrorOptions` au troisième argument de `super`. Utiliser un seul argument évite de réordonner les arguments positionnels et d'introduire des changements cassants lorsque des champs de métadonnées sont ajoutés ultérieurement. Cela se combine aussi naturellement avec `ErrorOptions`.
+
+Évitez un constructeur qui prend les métadonnées et `ErrorOptions` comme arguments positionnels séparés.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+Pour une erreur sans métadonnées, `(options?: ErrorOptions)` a un seul argument et est autorisé.
+
+:::tip
+Voir la [Référence API](/api#constructor) pour la spécification du constructeur de la classe de base et l'[Utilisation](/usage) pour le flux de la définition au changement de langue.
+:::

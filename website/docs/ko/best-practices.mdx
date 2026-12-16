@@ -1,0 +1,121 @@
+---
+title: 모범 사례
+description: 공개 오류 클래스를 설계할 때의 세 가지 지침입니다.
+---
+
+## 메시지를 생성자 인수로 받지 마십시오 [#no-message-argument]
+
+`message`는 읽을 때마다 Valibot의 `lang`과 `setErrorMessage`의 등록 내용에서 해결됩니다. 공개하는 구체 오류 클래스의 생성자가 메시지 문자열이나 메시지 생성 함수를 인수로 받으면, 호출하는 쪽이 문구를 고정하게 되어 언어 전환 및 등록된 메시지와 일관성이 없어집니다.
+
+기본 메시지는 클래스 내부에서 고정하고, 번역이나 재정의는 `setErrorMessage`로 하십시오.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+피해야 할 형태는 호출하는 쪽에서 메시지를 전달할 수 있는 생성자입니다.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+`I18nErrorBase` 기반 클래스 자체의 생성자는 미등록 언어용 기본 메시지를 `message` 인수로 받습니다. 이 절의 지침은 기반 클래스의 API 사양이 아니라 공개하는 구체 클래스의 설계에 관한 것입니다.
+:::
+
+## 메타데이터 타입을 정의하십시오 [#define-meta-type]
+
+메타데이터를 가질 때는 익명 인라인 타입이 아니라 이름 있는 읽기 전용 타입을 정의하고, `I18nErrorBase<ExampleErrorMeta>`의 타입 인수로 전달하십시오. 타입을 공개 API로 export하면 호출하는 쪽이나 `setErrorMessage`의 생성 함수에서 재사용할 수 있습니다.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+피해야 할 형태는 클래스나 생성자에 익명 인라인 타입을 직접 작성하는 것입니다.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+메타데이터가 없을 때는 `I18nErrorBase<undefined>`를 사용합니다. `TMeta`의 타입 제약은 `ErrorMeta | undefined`이며, `undefined`를 지정하면 `meta`를 생략할 수 있는 생성자 형태가 됩니다.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## 생성자 인수를 하나로 하십시오 [#single-argument]
+
+생성자의 인수는 하나까지로 하십시오. 메타데이터와 `ErrorOptions`를 합성할 때는 별도의 args 타입을 정의합니다.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+메타데이터를 구조 분해 할당하고, 나머지를 `ErrorOptions`로 `super`의 세 번째 인수에 전달합니다. 1개의 인수로 정리하면 향후 메타데이터에 항목을 추가해도 인수 순서를 바꾸지 않아도 되어 파괴적인 변경을 피할 수 있습니다. 또한 `ErrorOptions`와 자연스럽게 합성할 수 있습니다.
+
+피해야 할 형태는 메타데이터와 `ErrorOptions`를 각각 별도의 위치 인수로 받는 생성자입니다.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+메타데이터가 없는 오류의 `(options?: ErrorOptions)`는 인수가 하나이므로 허용됩니다.
+
+:::tip
+기반 클래스 생성자의 사양은 [API 레퍼런스](/api#constructor)를, 정의부터 전환까지의 흐름은 [사용법](/usage)을 참조하십시오.
+:::

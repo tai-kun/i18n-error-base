@@ -1,0 +1,121 @@
+---
+title: Najlepsze praktyki
+description: Trzy zasady projektowania publicznych klas błędów.
+---
+
+## Nie przyjmuj komunikatu jako argumentu konstruktora [#no-message-argument]
+
+`message` jest rozwiązywany przy każdym odczycie na podstawie `lang` Valibotu i rejestracji wykonanych przez `setErrorMessage`. Jeśli konstruktor publicznej klasy konkretnej przyjmuje jako argument ciąg komunikatu lub funkcję tworzącą komunikat, strona wywołująca utrwala treść, co staje się niespójne z przełączaniem języka i zarejestrowanymi komunikatami.
+
+Ustal domyślny komunikat wewnątrz klasy, a tłumaczenia i nadpisania realizuj przez `setErrorMessage`.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Unikaj konstruktora, który pozwala stronie wywołującej przekazać komunikat.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+Konstruktor klasy bazowej `I18nErrorBase` sam przyjmuje domyślny komunikat dla niezarejestrowanych języków jako argument `message`. Zasada w tej sekcji dotyczy projektowania publicznych klas konkretnych, a nie specyfikacji API klasy bazowej.
+:::
+
+## Zdefiniuj typ metadanych [#define-meta-type]
+
+Gdy błąd ma metadane, zdefiniuj nazwany typ tylko do odczytu zamiast anonimowego typu inline i przekaż go jako argument typu do `I18nErrorBase<ExampleErrorMeta>`. Wyeksportowanie typu jako części publicznego API pozwala stronie wywołującej oraz funkcjom zarejestrowanym przez `setErrorMessage` używać go ponownie.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Unikaj zapisywania anonimowego typu inline bezpośrednio w klasie lub konstruktorze.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Gdy błąd nie ma metadanych, użyj `I18nErrorBase<undefined>`. Ograniczenie typu `TMeta` to `ErrorMeta | undefined`; podanie `undefined` daje formę konstruktora, w której `meta` można pominąć.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## Przyjmuj co najwyżej jeden argument konstruktora [#single-argument]
+
+Ogranicz konstruktor do jednego argumentu. Gdy łączysz metadane z `ErrorOptions`, zdefiniuj osobny typ args.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+Dziel metadane przez destrukturyzację, a resztę przekazuj jako `ErrorOptions` do trzeciego argumentu `super`. Pojedynczy argument pozwala uniknąć zmiany kolejności argumentów pozycyjnych i zmian niekompatybilnych wstecz, gdy w przyszłości dodasz pola do metadanych. Składają się też naturalnie z `ErrorOptions`.
+
+Unikaj konstruktora przyjmującego metadane i `ErrorOptions` jako osobne argumenty pozycyjne.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+Dla błędu bez metadanych `(options?: ErrorOptions)` to jeden argument i jest dozwolone.
+
+:::tip
+Specyfikację konstruktora klasy bazowej znajdziesz w [Dokumentacji API](/api#constructor), a przebieg od definicji do przełączania w [Użyciu](/usage).
+:::

@@ -1,0 +1,32 @@
+---
+title: 安装
+description: i18n-error-base 的安装方法与运行要求。
+---
+
+## 运行要求 [#requirements]
+
+- 可处理 ES 模块的运行环境，例如 Node.js
+- `valibot` 作为常规依赖自动安装，支持的版本为 `>=0.28.0 <2.0.0`
+
+`message` 遵循 Valibot `getGlobalConfig()` 的 `lang`。
+
+## 安装 [#installation]
+
+```package-install
+npm i i18n-error-base
+```
+
+:::warning[注意依赖包]
+`valibot` 会作为依赖自动安装，但不会打包。支持的版本为 `>=0.28.0 <2.0.0`。
+:::
+
+## 导入 [#import]
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+import type { ErrorMeta, ErrorOptions, I18nErrorBaseParams, MessageFactory } from "i18n-error-base";
+```
+
+## 下一步 [#next-steps]
+
+参见[使用方法](/usage)，了解定义与切换基础。

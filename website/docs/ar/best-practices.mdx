@@ -1,0 +1,121 @@
+---
+title: أفضل الممارسات
+description: ثلاث إرشادات لتصميم فئات الأخطاء العامة.
+---
+
+## لا تستقبل الرسالة كوسيط في المُنشئ [#no-message-argument]
+
+تُحلّ `message` عند كل قراءة من `lang` في Valibot ومن التسجيلات التي تتم عبر `setErrorMessage`. إذا استقبل مُنشئ فئة خطأ عينية عامة سلسلة رسالة أو دالة إنشاء الرسالة كوسيط، فسيُثبّت المستدعي الصياغة، مما يتعارض مع تبديل اللغة والرسائل المسجلة.
+
+ثبّت الرسالة الافتراضية داخل الفئة، واستخدم `setErrorMessage` للترجمات والتجاوزات.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+تجنّب المُنشئ الذي يسمح للمستدعي بتمرير الرسالة.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+مُنشئ فئة `I18nErrorBase` الأساسية نفسه يستقبل رسالة افتراضية للغات غير المسجلة عبر وسيط `message`. الإرشاد في هذا القسم يتعلق بتصميم الفئات العينية العامة، وليس بمواصفات API للفئة الأساسية.
+:::
+
+## عرِّف نوع البيانات الوصفية [#define-meta-type]
+
+عندما تحمل فئة الخطأ بيانات وصفية، عرِّف نوعًا مسمّى للقراءة فقط بدلًا من نوع مضمّن مجهول، ومرِّره كوسيط نوع إلى `I18nErrorBase<ExampleErrorMeta>`. تصدير النوع كجزء من API العامة يتيح للمستدعين ودوال الإنشاء المسجلة عبر `setErrorMessage` إعادة استخدامه.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+تجنّب كتابة نوع مضمّن مجهول مباشرة على الفئة أو المُنشئ.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+عندما لا يكون للخطأ بيانات وصفية، استخدم `I18nErrorBase<undefined>`. قيد نوع `TMeta` هو `ErrorMeta | undefined`؛ تحديد `undefined` يمنح شكل المُنشئ الذي يمكن فيه حذف `meta`.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## اجعل وسائط المُنشئ واحدًا [#single-argument]
+
+اجعل المُنشئ بوسيط واحد على الأكثر. عند دمج البيانات الوصفية مع `ErrorOptions`، عرِّف نوع args منفصلًا.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+فكّك البيانات الوصفية ومرِّر الباقي كـ`ErrorOptions` إلى الوسيط الثالث لـ`super`. تجميعها في وسيط واحد يجنب إعادة ترتيب الوسائط الموضعية وحدوث تغييرات كاسرة عند إضافة حقول إلى البيانات الوصفية لاحقًا. كما يتكامل طبيعيًا مع `ErrorOptions`.
+
+تجنّب المُنشئ الذي يستقبل البيانات الوصفية و`ErrorOptions` كوسيطين موضعيين منفصلين.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+للأخطاء التي لا تحمل بيانات وصفية، `(options?: ErrorOptions)` له وسيط واحد فهو مسموح.
+
+:::tip
+راجع [مرجع API](/api#constructor) لمواصفات مُنشئ الفئة الأساسية، و[الاستخدام](/usage) لرحلة التعريف حتى التبديل.
+:::

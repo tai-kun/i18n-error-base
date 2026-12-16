@@ -1,0 +1,121 @@
+---
+title: 最佳实践
+description: 设计公开错误类时的三条准则。
+---
+
+## 不要通过构造函数参数接收消息 [#no-message-argument]
+
+`message` 在每次读取时都会从 Valibot 的 `lang` 和 `setErrorMessage` 的注册内容中解析。如果公开的具体错误类的构造函数接收消息字符串或消息生成函数作为参数，调用方就会固定措辞，导致与语言切换及已注册消息不一致。
+
+请在类内固定默认消息，翻译和覆盖则通过 `setErrorMessage` 进行。
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+应避免的形式是让调用方传入消息的构造函数。
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+`I18nErrorBase` 基类自身的构造函数会以 `message` 参数接收用于未注册语言的默认消息。本节的准则不是基类的 API 规范，而是关于公开具体类的设计。
+:::
+
+## 定义元数据类型 [#define-meta-type]
+
+拥有元数据时，不要使用匿名的内联类型，请定义具名的只读类型，并传递给 `I18nErrorBase<ExampleErrorMeta>` 的类型参数。将类型作为公开 API 导出后，调用方和 `setErrorMessage` 的生成函数都可以复用。
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+应避免的形式是直接在类或构造函数中写入匿名的内联类型。
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+没有元数据时使用 `I18nErrorBase<undefined>`。`TMeta` 的类型约束为 `ErrorMeta | undefined`，指定 `undefined` 时会成为可省略 `meta` 的构造函数形式。
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## 构造函数参数只保留一个 [#single-argument]
+
+构造函数的参数最多为一个。合成元数据与 `ErrorOptions` 时，另行定义 args 类型。
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+解构元数据，将剩余部分作为 `ErrorOptions` 传递给 `super` 的第三个参数。归纳为单个参数后，即使日后在元数据中新增字段也不必改变参数顺序，可避免破坏性变更。同时也能与 `ErrorOptions` 自然合成。
+
+应避免的形式是用各自的位置参数分别接收元数据与 `ErrorOptions` 的构造函数。
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+没有元数据的错误的 `(options?: ErrorOptions)` 只有一个参数，因此是允许的。
+
+:::tip
+基类构造函数的规范请参阅 [API 参考](/api#constructor)，从定义到切换的流程请参阅[使用方法](/usage)。
+:::

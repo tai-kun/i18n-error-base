@@ -1,0 +1,121 @@
+---
+title: सर्वोत्तम अभ्यास
+description: सार्वजनिक त्रुटि वर्गों के डिज़ाइन के लिए तीन दिशानिर्देश।
+---
+
+## संदेश को कंस्ट्रक्टर तर्क के रूप में न लें [#no-message-argument]
+
+`message` प्रत्येक पठन पर Valibot के `lang` और `setErrorMessage` से किए गए पंजीकरणों से हल होता है। यदि सार्वजनिक ठोस त्रुटि वर्ग का कंस्ट्रक्टर संदेश स्ट्रिंग या संदेश निर्माण फ़ंक्शन को तर्क के रूप में लेता है, तो कॉल करने वाला शब्दावली को स्थिर कर देता है, जिससे भाषा परिवर्तन और पंजीकृत संदेशों के साथ एकरूपता बनी नहीं रहती।
+
+डिफ़ॉल्ट संदेश वर्ग के अंदर स्थिर करें, और अनुवाद तथा ओवरराइड के लिए `setErrorMessage` का उपयोग करें।
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+ऐसे कंस्ट्रक्टर से बचें जो कॉल करने वाले को संदेश पास करने देता हो।
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+`I18nErrorBase` आधार वर्ग का कंस्ट्रक्टर स्वयं अपने `message` तर्क के रूप में अपंजीकृत भाषाओं के लिए डिफ़ॉल्ट संदेश स्वीकार करता है। इस अनुभाग का दिशानिर्देश आधार वर्ग की API विशिष्टता नहीं, बल्कि सार्वजनिक ठोस वर्गों के डिज़ाइन से संबंधित है।
+:::
+
+## मेटाडेटा प्रकार परिभाषित करें [#define-meta-type]
+
+जब त्रुटि में मेटाडेटा हो, तो अनाम इनलाइन प्रकार के बजाय नामित केवल-पठनीय प्रकार परिभाषित करें और उसे `I18nErrorBase<ExampleErrorMeta>` के प्रकार तर्क के रूप में पास करें। सार्वजनिक API के रूप में प्रकार export करने से कॉल करने वाले और `setErrorMessage` में पंजीकृत फ़ंक्शन उसे पुनः उपयोग कर सकते हैं।
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+वर्ग या कंस्ट्रक्टर पर सीधे अनाम इनलाइन प्रकार लिखने से बचें।
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+जब त्रुटि में मेटाडेटा न हो, तो `I18nErrorBase<undefined>` का उपयोग करें। `TMeta` का प्रकार बाध्यता `ErrorMeta | undefined` है; `undefined` निर्दिष्ट करने पर ऐसा कंस्ट्रक्टर रूप मिलता है जिसमें `meta` छोड़ा जा सकता है।
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## कंस्ट्रक्टर तर्क एक ही रखें [#single-argument]
+
+कंस्ट्रक्टर को अधिकतम एक तर्क तक सीमित रखें। मेटाडेटा को `ErrorOptions` के साथ जोड़ते समय अलग args प्रकार परिभाषित करें।
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+मेटाडेटा को डिस्ट्रक्चर करें और शेष को `ErrorOptions` के रूप में `super` के तीसरे तर्क में पास करें। एक ही तर्क रखने से भविष्य में मेटाडेटा में फ़ील्ड जोड़ने पर स्थानिक तर्कों का क्रम बदलने और ब्रेकिंग बदलाव से बचा जाता है। यह `ErrorOptions` के साथ स्वाभाविक रूप से भी जुड़ता है।
+
+ऐसे कंस्ट्रक्टर से बचें जो मेटाडेटा और `ErrorOptions` को अलग-अलग स्थानिक तर्कों के रूप में लेता हो।
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+मेटाडेटा रहित त्रुटि के लिए `(options?: ErrorOptions)` एक तर्क है, इसलिए यह स्वीकार्य है।
+
+:::tip
+आधार वर्ग के कंस्ट्रक्टर की विशिष्टता के लिए [API संदर्भ](/api#constructor) और परिभाषा से परिवर्तन तक की प्रक्रिया के लिए [उपयोग](/usage) देखें।
+:::

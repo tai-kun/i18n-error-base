@@ -1,0 +1,121 @@
+---
+title: Praktik Terbaik
+description: Tiga pedoman untuk merancang kelas kesalahan publik.
+---
+
+## Jangan menerima pesan sebagai argumen konstruktor [#no-message-argument]
+
+`message` diselesaikan setiap kali dibaca dari `lang` Valibot dan pendaftaran yang dibuat dengan `setErrorMessage`. Jika konstruktor kelas kesalahan konkret publik menerima string pesan atau fungsi pembuat pesan sebagai argumen, pemanggil mengunci redaksinya, sehingga tidak konsisten dengan pengalihan bahasa dan pesan terdaftar.
+
+Tetapkan pesan default di dalam kelas, dan gunakan `setErrorMessage` untuk terjemahan serta penggantian.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Hindari konstruktor yang memungkinkan pemanggil meneruskan pesan.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+Konstruktor kelas dasar `I18nErrorBase` sendiri menerima pesan default untuk bahasa tak terdaftar sebagai argumen `message`. Pedoman di bagian ini berkaitan dengan desain kelas konkret publik, bukan spesifikasi API kelas dasar.
+:::
+
+## Definisikan tipe metadata [#define-meta-type]
+
+Saat kesalahan membawa metadata, definisikan tipe hanya-baca bernama alih-alih tipe inline anonim, lalu berikan sebagai argumen tipe `I18nErrorBase<ExampleErrorMeta>`. Mengekspor tipe sebagai bagian dari API publik memungkinkan pemanggil dan fungsi yang didaftarkan dengan `setErrorMessage` menggunakannya kembali.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Hindari menulis tipe inline anonim langsung pada kelas atau konstruktor.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+Jika kesalahan tidak memiliki metadata, gunakan `I18nErrorBase<undefined>`. Batasan tipe `TMeta` adalah `ErrorMeta | undefined`; menentukan `undefined` menghasilkan bentuk konstruktor tempat `meta` dapat dihilangkan.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## Gunakan satu argumen konstruktor [#single-argument]
+
+Batasi konstruktor hingga satu argumen. Saat menggabungkan metadata dengan `ErrorOptions`, definisikan tipe args terpisah.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+Destrukturisasi metadata dan teruskan sisanya sebagai `ErrorOptions` ke argumen ketiga `super`. Menggunakan satu argumen menghindari perubahan urutan argumen posisional dan perubahan yang memutus kompatibilitas saat bidang metadata ditambahkan nanti. Ini juga berpadu alami dengan `ErrorOptions`.
+
+Hindari konstruktor yang menerima metadata dan `ErrorOptions` sebagai argumen posisional terpisah.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+Untuk kesalahan tanpa metadata, `(options?: ErrorOptions)` adalah satu argumen sehingga diperbolehkan.
+
+:::tip
+Lihat [Referensi API](/api#constructor) untuk spesifikasi konstruktor kelas dasar dan [Penggunaan](/usage) untuk alur dari definisi hingga pengalihan.
+:::

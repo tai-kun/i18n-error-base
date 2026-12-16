@@ -1,0 +1,121 @@
+---
+title: שיטות עבודה מומלצות
+description: שלושה עקרונות לתכנון מחלקות שגיאה ציבוריות.
+---
+
+## אל תקבלו את ההודעה כארגומנט בקונסטרקטור [#no-message-argument]
+
+`message` נפתר בכל קריאה מתוך ה-`lang` של Valibot ומהרישומים שנעשו עם `setErrorMessage`. אם קונסטרקטור של מחלקת שגיאה קונקרטית ציבורית מקבל מחרוזת הודעה או פונקציית יצירת הודעה כארגומנט, הצד הקורא מקבע את הנוסח, והוא הופך לא עקבי עם החלפת שפה ועם הודעות רשומות.
+
+קבעו את הודעת ברירת המחדל בתוך המחלקה, והשתמשו ב-`setErrorMessage` לתרגומים ולעקיפות.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+מנעו מקונסטרקטור המאפשר לצד הקורא להעביר את ההודעה.
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+קונסטרקטור של מחלקת הבסיס `I18nErrorBase` עצמו מקבל הודעת ברירת מחדל לשפות לא רשומות כארגומנט ה-`message` שלו. ההנחיה בסעיף זה עוסקת בתכנון מחלקות קונקרטיות ציבוריות, לא במפרט ה-API של מחלקת הבסיס.
+:::
+
+## הגדירו טיפוס מטא-נתונים [#define-meta-type]
+
+כששגיאה נושאת מטא-נתונים, הגדירו טיפוס קריא-בלבד בעל שם במקום טיפוס מוטבע אנונימי, והעבירו אותו כארגומנט הטיפוס של `I18nErrorBase<ExampleErrorMeta>`. ייצוא הטיפוס כחלק מה-API הציבורי מאפשר לצד הקורא ולפונקציות שנרשמו ב-`setErrorMessage` לעשות בו שימוש חוזר.
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+מנעו מכתיבת טיפוס מוטבע אנונימי ישירות במחלקה או בקונסטרקטור.
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+כשאין לשגיאה מטא-נתונים, השתמשו ב-`I18nErrorBase<undefined>`. האילוץ של `TMeta` הוא `ErrorMeta | undefined`; ציון `undefined` נותן את צורת הקונסטרקטור שבה ניתן להשמיט את `meta`.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## הגבילו את הקונסטרקטור לארגומנט אחד [#single-argument]
+
+הגבילו את הקונסטרקטור לארגומנט אחד. כשמשלבים מטא-נתונים עם `ErrorOptions`, הגדירו טיפוס args נפרד.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+פרקו את המטא-נתונים והעבירו את השאר כ-`ErrorOptions` לארגומנט השלישי של `super`. שימוש בארגומנט אחד מונע שינוי סדר של ארגומנטים עמדתיים ושבירה תואמת לאחור כשמוסיפים שדות מטא-נתונים בעתיד. הוא גם משתלב באופן טבעי עם `ErrorOptions`.
+
+מנעו מקונסטרקטור שמקבל מטא-נתונים ו-`ErrorOptions` כארגומנטים עמדתיים נפרדים.
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+עבור שגיאה ללא מטא-נתונים, `(options?: ErrorOptions)` הוא ארגומנט אחד ולכן מותר.
+
+:::tip
+למפרט הקונסטרקטור של מחלקת הבסיס ראו [ייחוס API](/api#constructor), ולזרימה מההגדרה עד ההחלפה ראו [שימוש](/usage).
+:::

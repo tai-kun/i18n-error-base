@@ -41,7 +41,7 @@ When `TMeta` excludes `undefined`, `meta` is required.
 new MyError(meta, message, options?)
 ```
 
-When `TMeta` is `undefined`, `meta` can be omitted.
+When `TMeta` includes `undefined`, `meta` can be omitted.
 
 ```ts
 new MyError(message, options?)
@@ -55,7 +55,7 @@ new MyError(meta, message, options?)
 | `options` | `ErrorOptions` | Options compatible with `Error`'s second argument (e.g. `{ cause }`). |
 
 :::note
-Public concrete classes should not take the message as a constructor argument. See [Best Practices](/en/best-practices) for details.
+Public concrete classes should not take the message as a constructor argument. See [Best Practices](/best-practices) for details.
 :::
 
 ### Resolution order [#resolution-order]
@@ -103,12 +103,14 @@ The default constraint for `TMeta`. A readonly object with arbitrary properties.
 
 ```ts
 type ErrorOptions =
-  ConstructorParameters<typeof Error> extends [
-    message?: unknown,
-    options?: (infer TOptions) | undefined,
-  ]
-    ? TOptions
-    : { readonly cause?: unknown };
+  ConstructorParameters<typeof Error> extends [message?: unknown]
+    ? { readonly cause?: unknown }
+    : ConstructorParameters<typeof Error> extends [
+          message?: unknown,
+          options?: (infer TOptions) | undefined,
+        ]
+      ? TOptions
+      : { readonly cause?: unknown };
 ```
 
 A type derived from `Error`'s second argument. You can pass `cause`.
@@ -129,20 +131,20 @@ Constructor argument overloads.
 
 ```ts
 type I18nErrorBaseParams<TMeta extends ErrorMeta | undefined = ErrorMeta | undefined> =
-  [TMeta] extends [undefined]
+  TMeta extends undefined
     ?
         | [message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined]
         | [meta: undefined, message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined]
     : [meta: TMeta, message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined];
 ```
 
-Omit `meta` only when `TMeta` is `undefined`.
+When `TMeta` includes `undefined`, `meta` can be omitted.
 
 ### `I18nErrorBaseConstructor` [#i18n-error-base-constructor]
 
 ```ts
 interface I18nErrorBaseConstructor {
-  new (...args: any): I18nErrorBase;
+  new (...args: any[]): I18nErrorBase;
 }
 ```
 

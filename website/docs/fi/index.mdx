@@ -1,0 +1,69 @@
+---
+title: i18n-error-base
+description: Valibotin kieliasetuksen mukana vaihtuvia virheviestejä tarjoava Error-perusluokka.
+---
+
+`Error`-perusluokka, joka vaihtaa `message`-arvoa Valibotin `lang`-arvon mukaisesti.
+
+```ts
+import { setGlobalConfig } from "valibot";
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+class NotFoundError extends I18nErrorBase<{ resource: string }> {}
+
+setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
+setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+
+const error = new NotFoundError({ resource: "user" }, "fallback message");
+
+setGlobalConfig({ lang: "ja" });
+console.log(error.message); // リソースが見つかりません: user
+
+setGlobalConfig({ lang: "en" });
+console.log(error.message); // Resource not found: user
+```
+
+`message` viittaa `lang`-arvoon jokaisella käyttökerralla. Vaihda ilman uusien instanssien luomista. Rekisteröimättömät kielet käyttävät rakentajan oletusviestiä.
+
+## Ominaisuudet [#features]
+
+- Ratkaisee `message`-arvon dynaamisesti Valibotin `setGlobalConfig({ lang })` -asetuksella
+- Kielikohtaiset viestit rekisteröidään jälkikäteen `setErrorMessage`-funktiolla. Myös `meta`-arvon vastaanottavat funktiot sallitaan
+- Rekisteröimättömät kielet käyttävät rakentajan oletusviestiä
+- Lisää etuliitteen luokkakohtaisella `static prefix` -ominaisuudella
+- Säilyttää `meta`-arvon ja välittää sen viestin luontifunktioille
+- `instanceof Error`, `cause` ja `stack` toimivat sellaisenaan
+
+## Rakenne [#structure]
+
+<CardGroup cols={2}>
+  <Card title="Asennus" href="/installation" icon="download">
+    Paketin lisääminen ja riippuvuuden sekä tuettujen versioiden tarkistaminen.
+  </Card>
+  <Card title="Käyttö" href="/usage" icon="book-open">
+    Määrittämisestä kielen vaihtamiseen, etuliitteeseen ja varaviestiin.
+  </Card>
+  <Card title="Parhaat käytännöt" href="/best-practices" icon="shield-check">
+    Kolme ohjetta julkisten virheluokkien suunnitteluun.
+  </Card>
+  <Card title="API-viite" href="/api" icon="code">
+    `I18nErrorBase`- ja `setErrorMessage`-määritykset.
+  </Card>
+</CardGroup>
+
+## Miten se toimii [#how-it-works]
+
+`message` ratkaistaan jokaisella käyttökerralla seuraavassa järjestyksessä.
+
+1. Hakee arvon `lang` funktiolla `getGlobalConfig()`. `"en"`, jos sitä ei ole asetettu
+2. Jos `(luokka × lang)` -rekisteröinti löytyy, se suoritetaan `meta`-arvolla
+3. Muussa tapauksessa palautetaan rakentajan oletusviesti
+4. Jos `static prefix` on asetettu, se liitetään alkuun
+
+:::tip
+Rekisteröidyt viestit luodaan `meta`-arvosta jokaisella käyttökerralla, joten kielen vaihto näkyy välittömästi.
+:::
+
+## Seuraavat vaiheet [#next-steps]
+
+Aloita [asennuksesta](/installation) ja katso työnkulku [käyttöohjeesta](/usage). Yksityiskohdat on koottu [API-viitteeseen](/api).
