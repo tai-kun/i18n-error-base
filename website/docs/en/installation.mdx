@@ -6,7 +6,7 @@ description: How to install i18n-error-base and its requirements.
 ## Requirements [#requirements]
 
 - A runtime that can handle ES modules, such as Node.js.
-- `valibot@^1.0.0` is required as a peer dependency.
+- `valibot` is installed automatically as a regular dependency, with supported versions `>=0.28.0 <2.0.0`.
 
 `message` follows `lang` from Valibot's `getGlobalConfig()`.
 
@@ -16,14 +16,8 @@ description: How to install i18n-error-base and its requirements.
 npm i i18n-error-base
 ```
 
-If Valibot is not installed yet, add it as well.
-
-```package-install
-npm i valibot
-```
-
-:::warning[Peer dependency warning]
-`valibot` is not bundled. Without `valibot@^1.0.0`, the import fails to resolve.
+:::warning[Dependency warning]
+`valibot` is installed automatically as a dependency, but it is not bundled. Supported versions are `>=0.28.0 <2.0.0`.
 :::
 
 ## Import [#import]

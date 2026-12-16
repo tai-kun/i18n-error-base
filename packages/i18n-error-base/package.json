@@ -27,16 +27,15 @@
   "scripts": {
     "build": "vp -C .config pack"
   },
+  "dependencies": {
+    "valibot": ">=0.28.0 <2.0.0"
+  },
   "devDependencies": {
     "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "playwright": "catalog:",
-    "valibot": "1.5.0",
     "vite-plus": "catalog:"
-  },
-  "peerDependencies": {
-    "valibot": "^1.0.0"
   },
   "engines": {
     "node": ">=22.0.0"

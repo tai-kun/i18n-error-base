@@ -6,9 +6,9 @@ description: i18n-error-base のインストール方法と動作要件です。
 ## 要件 [#requirements]
 
 - Node.js など ES モジュールを扱える実行環境です。
-- ピア依存として `valibot@^1.0.0` が必要です。
+- `valibot` は通常の依存関係として自動的にインストールされ、対応バージョンは `>=0.28.0 <2.0.0` です。
 
-`message` は  Valibot の `getGlobalConfig()` の `lang` に従います。
+`message` は Valibot の `getGlobalConfig()` の `lang` に従います。
 
 ## インストール [#installation]
 
@@ -16,14 +16,8 @@ description: i18n-error-base のインストール方法と動作要件です。
 npm i i18n-error-base
 ```
 
-Valibot が未導入の場合はあわせて追加してください。
-
-```package-install
-npm i valibot
-```
-
-:::warning[ピア依存に注意]
-`valibot` はバンドルしません。`valibot@^1.0.0` がないとインポートで解決エラーになります。
+:::warning[依存パッケージに注意]
+`valibot` は依存パッケージとして自動的にインストールされますが、バンドルされません。対応バージョンは `>=0.28.0 <2.0.0` です。
 :::
 
 ## インポート [#import]
