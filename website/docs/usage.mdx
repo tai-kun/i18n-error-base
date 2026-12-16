@@ -20,10 +20,19 @@ description: エラークラスの定義、メッセージ登録、言語切り�
 ```ts
 import { setGlobalConfig } from "valibot";
 import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
 
-class BusinessRuleError extends I18nErrorBase<{ code: string; limit: number }> {
-  public constructor(meta: { code: string; limit: number }) {
-    super(meta, ({ code, limit }) => `Code: ${code}, Limit: ${limit}`);
+export type BusinessRuleErrorMeta = {
+  readonly code: string;
+  readonly limit: number;
+};
+
+export type BusinessRuleErrorArgs = BusinessRuleErrorMeta & ErrorOptions;
+
+export class BusinessRuleError extends I18nErrorBase<BusinessRuleErrorMeta> {
+  public constructor(args: BusinessRuleErrorArgs) {
+    const { code, limit, ...options } = args;
+    super({ code, limit }, ({ code, limit }) => `Code: ${code}, Limit: ${limit}`, options);
   }
 }
 
@@ -77,6 +86,10 @@ console.log(a.meta); // undefined
 
 :::note
 直接 `new` せず、必ず継承して使ってください。登録はクラスごとのため、親への登録は子に引き継がれません。
+:::
+
+:::tip
+公開する具象クラスの設計指針は[ベストプラクティス](/best-practices)を参照してください。
 :::
 
 ## メッセージを登録する [#register-message]
@@ -162,14 +175,22 @@ console.log(error.message); // "[ERROR] fallback"
 ### 既定メッセージをコンストラクターで固定する [#fix-default-message-in-constructor]
 
 ```ts
-class BusinessRuleError extends I18nErrorBase<{ code: string; limit: number }> {
-  public constructor(meta: { code: string; limit: number }, options?: ErrorOptions) {
-    super(meta, ({ code, limit }) => `Code: ${code}, Limit: ${limit}`, options);
+export type BusinessRuleErrorMeta = {
+  readonly code: string;
+  readonly limit: number;
+};
+
+export type BusinessRuleErrorArgs = BusinessRuleErrorMeta & ErrorOptions;
+
+export class BusinessRuleError extends I18nErrorBase<BusinessRuleErrorMeta> {
+  public constructor(args: BusinessRuleErrorArgs) {
+    const { code, limit, ...options } = args;
+    super({ code, limit }, ({ code, limit }) => `Code: ${code}, Limit: ${limit}`, options);
   }
 }
 ```
 
-呼び出し側は `meta` だけ渡せばよく、既定文の重複を避けられます。
+呼び出し側は 1 つの引数で `meta` だけ、または `options` と一緒に渡せます。既定文の重複を避けられます。
 
 ### 複数言語をまとめて登録する [#register-multiple-languages]
 
@@ -179,3 +200,5 @@ setErrorMessage(MyError, "An error occurred", ["en", "en-US"]);
 ```
 
 言語コードは正規化しません。`"en"` と `"en-US"` は別キーのため、必要なコードを明示的に登録してください。
+
+エラークラス設計の詳細は[ベストプラクティス](/best-practices)を参照してください。

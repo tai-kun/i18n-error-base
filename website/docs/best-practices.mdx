@@ -1,0 +1,121 @@
+---
+title: ベストプラクティス
+description: 公開エラークラスを設計するときの 3 つの指針です。
+---
+
+## メッセージをコンストラクター引数で受け取らない [#no-message-argument]
+
+`message` は読み取り時に Valibot の `lang` と `setErrorMessage` の登録から解決されます。公開する具象エラークラスのコンストラクターがメッセージ文字列やメッセージ生成関数を引数に取ると、呼び出し側が文言を固定してしまい、言語切り替えや登録済みメッセージと一貫しなくなります。
+
+既定メッセージはクラス内で固定し、翻訳や上書きは `setErrorMessage` で行ってください。
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+避けるべき形は、呼び出し側からメッセージを渡せるコンストラクターです。
+
+```ts
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, message: string) {
+    super(meta, message);
+  }
+}
+```
+
+:::note
+`I18nErrorBase` 基底クラス自身のコンストラクターは、未登録言語用の既定メッセージを `message` 引数として受け取ります。この節の指針は基底クラスの API 仕様ではなく、公開する具象クラスの設計に関するものです。
+:::
+
+## メタデータ型を定義する [#define-meta-type]
+
+メタデータを持つときは、匿名のインライン型ではなく名前付きの読み取り専用型を定義し、`I18nErrorBase<ExampleErrorMeta>` の型引数に渡してください。公開 API として型を export すると、呼び出し側や `setErrorMessage` の生成関数で再利用できます。
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+避けるべき形は、クラスやコンストラクターに匿名のインライン型を直接書くことです。
+
+```ts
+class ExampleError extends I18nErrorBase<{ id: string }> {
+  public constructor(meta: { id: string }) {
+    super(meta, ({ id }) => `Example failed: ${id}`);
+  }
+}
+```
+
+メタデータを持たない場合は `I18nErrorBase<undefined>` を使います。`TMeta` の型制約は `ErrorMeta | undefined` で、`undefined` を指定すると `meta` を省略できるコンストラクター形式になります。
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export class ExampleError extends I18nErrorBase<undefined> {
+  public constructor(options?: ErrorOptions) {
+    super("Example failed", options);
+  }
+}
+```
+
+## コンストラクター引数を 1 つにする [#single-argument]
+
+コンストラクターの引数は 1 つまでにしてください。メタデータと `ErrorOptions` を合成する場合は、別途 args 型を定義します。
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+import type { ErrorOptions } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export type ExampleErrorArgs = ExampleErrorMeta & ErrorOptions;
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(args: ExampleErrorArgs) {
+    const { id, ...options } = args;
+    super({ id }, (meta) => `Example failed: ${meta.id}`, options);
+  }
+}
+```
+
+メタデータを分割代入し、残りを `ErrorOptions` として `super` の第 3 引数へ渡します。1 引数にまとめることで、将来メタデータへ項目を追加しても引数の順番を変えずに済み、破壊的な変更を避けられます。また、`ErrorOptions` と自然に合成できます。
+
+避けるべき形は、メタデータと `ErrorOptions` を別々の位置引数で受け取るコンストラクターです。
+
+```ts
+class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
+    super(meta, ({ id }) => `Example failed: ${id}`, options);
+  }
+}
+```
+
+メタデータを持たないエラーの `(options?: ErrorOptions)` は 1 引数なので許容されます。
+
+:::tip
+基底クラスのコンストラクターの仕様は [API リファレンス](/api#constructor) を、定義から切り替えまでの流れは [使い方](/usage) を参照してください。
+:::

@@ -54,6 +54,10 @@ new MyError(meta, message, options?)
 | `message` | `string \| MessageFactory<TMeta>` | Default message for unregistered languages. Functions receive `meta`. |
 | `options` | `ErrorOptions` | Options compatible with `Error`'s second argument (e.g. `{ cause }`). |
 
+:::note
+Public concrete classes should not take the message as a constructor argument. See [Best Practices](/en/best-practices) for details.
+:::
+
 ### Resolution order [#resolution-order]
 
 1. Get `lang` from `getGlobalConfig()` (`"en"` when unset).

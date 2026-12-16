@@ -1,3 +1,3 @@
 import { defineMeta } from "blume";
 
-export default defineMeta({ pages: ["installation", "usage", "api"] });
+export default defineMeta({ pages: ["installation", "usage", "best-practices", "api"] });

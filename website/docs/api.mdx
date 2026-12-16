@@ -54,6 +54,10 @@ new MyError(meta, message, options?)
 | `message` | `string \| MessageFactory<TMeta>` | 未登録言語用の既定メッセージ。関数は `meta` を受け取ります。 |
 | `options` | `ErrorOptions` | `Error` 第 2 引数と互換のオプション（`{ cause }` など）です。 |
 
+:::note
+公開する具象クラスでは、メッセージをコンストラクター引数で受け取らないでください。詳細は[ベストプラクティス](/best-practices)を参照してください。
+:::
+
 ### 解決順序 [#resolution-order]
 
 1. `getGlobalConfig()` の `lang` を取得します（未設定は `"en"`）。
