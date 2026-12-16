@@ -34,19 +34,32 @@ export interface MessageFactory<TMeta extends ErrorMeta | undefined = ErrorMeta 
  * [API Reference](https://tai-kun.github.io/i18n-error-base/api/#i18n-error-base-params)
  */
 // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- 公開 API の互換性維持のため既存の ErrorMeta 型を既定型引数に維持します。
-export type I18nErrorBaseParams<TMeta extends ErrorMeta | undefined = ErrorMeta | undefined> = [
-  TMeta,
-] extends [undefined]
-  ? | [message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined]
-    | [meta: undefined, message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined]
-  : [meta: TMeta, message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined];
+export type I18nErrorBaseParams<TMeta extends ErrorMeta | undefined = ErrorMeta | undefined> =
+  TMeta extends undefined
+    ? | [message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined]
+      | [
+          meta: undefined,
+          message: string | MessageFactory<TMeta>,
+          options?: ErrorOptions | undefined,
+        ]
+    : [meta: TMeta, message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined];
 
 function getPrefix(ctor: unknown): string | undefined {
-  if (typeof ctor === "function" && "prefix" in ctor && typeof ctor.prefix === "string") {
-    return ctor.prefix;
+  if (typeof ctor === "function" && "prefix" in ctor) {
+    const prefix = ctor.prefix;
+    if (typeof prefix === "string") {
+      return prefix;
+    }
   }
 
   return undefined;
+}
+
+function hasCause(options: unknown): options is { readonly cause: unknown } {
+  return (
+    ((typeof options === "object" && options !== null) || typeof options === "function") &&
+    "cause" in options
+  );
 }
 
 /**
@@ -91,7 +104,7 @@ export default class I18nErrorBase<
     super("");
 
     // ES2020 ターゲットでは Error の第 2 引数に依存せず、仕様どおり非列挙の cause プロパティーを定義します。
-    if (options !== undefined && "cause" in options) {
+    if (hasCause(options)) {
       Object.defineProperty(this, "cause", {
         value: options.cause,
         writable: true,
@@ -102,7 +115,6 @@ export default class I18nErrorBase<
 
     this.meta = meta;
 
-    let defaultMessage: string | undefined;
     Object.defineProperty(this, "message", {
       get: () => {
         const { lang = "en" } = getGlobalConfig();
@@ -110,7 +122,7 @@ export default class I18nErrorBase<
         const resolvedMessage =
           // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 同一コンストラクターに紐づく登録済みファクトリーは TMeta を受け取ります。
           factory?.(this.meta as never) ??
-          (defaultMessage ??= typeof message === "function" ? message(meta) : message);
+          (typeof message === "function" ? message(this.meta) : message);
 
         const prefix = getPrefix(this.constructor);
 

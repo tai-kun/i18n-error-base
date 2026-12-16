@@ -5,7 +5,8 @@ import type { default as I18nErrorBase } from "./i18n-error-base.js";
  * [API Reference](https://tai-kun.github.io/i18n-error-base/api/#i18n-error-base-constructor)
  */
 export interface I18nErrorBaseConstructor {
-  new (...args: never[]): I18nErrorBase;
+  // oxlint-disable-next-line typescript/no-explicit-any -- 任意の引数シグネチャーを持つ具象派生クラスを受け付ける必要があります。
+  new (...args: any[]): I18nErrorBase;
 }
 
 /**

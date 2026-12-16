@@ -110,3 +110,50 @@ test("既存の言語のメッセージを上書きできる", ({ expect }) => {
   expect(map?.get(lang)).toBe(secondFunc);
   expect(map?.size).toBe(1);
 });
+
+test("TMeta が undefined のサブクラスにメッセージを登録できる", ({ expect }) => {
+  // 準備
+  class NoMetaError extends I18nErrorBase<undefined> {}
+
+  // 実行
+  setErrorMessage(NoMetaError, () => "no meta message", "ja");
+
+  // 検証
+  const error = new NoMetaError("fallback");
+  setGlobalConfig({ lang: "ja" });
+  expect(error.message).toBe("no meta message");
+});
+
+test("message 初回読み取り後に登録したメッセージが既存インスタンスの次の読み取りに反映される", ({
+  expect,
+}) => {
+  // 準備
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "fallback",
+  );
+  const firstMessage = error.message;
+
+  // 実行
+  setErrorMessage(TestError, ({ code }) => `registered: ${code}`, "en");
+  setGlobalConfig({ lang: "en" });
+  const secondMessage = error.message;
+
+  // 検証
+  expect(firstMessage).toBe("fallback");
+  expect(secondMessage).toBe("registered: ERR");
+});
+
+test("I18nErrorBase を継承していないクラスは登録できない", ({ expect }) => {
+  // 準備
+  class NotSubclass {}
+
+  // 実行・検証
+  expect(() => {
+    // @ts-expect-error I18nErrorBase を継承していないクラスは型エラーになる
+    setErrorMessage(NotSubclass, "message", "en");
+  }).not.toThrow();
+});

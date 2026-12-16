@@ -12,6 +12,13 @@ beforeEach(() => {
 
 class TestError extends I18nErrorBase<{ code: string; value: number }> {}
 
+function makeOptions(value: unknown): ErrorOptions {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 実行時の不正な ErrorOptions を検証するため意図的に型を偽装します。
+  return value as ErrorOptions;
+}
+
+const noCauseFunction = () => undefined;
+
 test("インスタンス化したとき、渡したメタデータが保持されている", ({ expect }) => {
   // 準備
   const meta = {
@@ -224,4 +231,290 @@ test("メッセージファクトリーが空文字を返すとき message は�
 
   // 検証
   expect(message).toBe("");
+});
+
+test("TMeta がユニオン型のとき meta 省略形と undefined 明示形と通常形でインスタンス化できる", ({
+  expect,
+}) => {
+  // 準備
+  class UnionMetaError extends I18nErrorBase<{ code: string } | undefined> {}
+  const meta = { code: "ERR" };
+
+  // 実行
+  const omitted = new UnionMetaError("message");
+  const explicit = new UnionMetaError(undefined, "message");
+  const withMeta = new UnionMetaError(
+    meta,
+    (m: { code: string } | undefined) => `${m?.code ?? "none"}: message`,
+  );
+
+  // 検証
+  expect(omitted.meta).toBeUndefined();
+  expect(omitted.message).toBe("message");
+  expect(explicit.meta).toBeUndefined();
+  expect(explicit.message).toBe("message");
+  expect(withMeta.meta).toBe(meta);
+  expect(withMeta.message).toBe("ERR: message");
+});
+
+test("既定の型引数を持つサブクラスでは meta を省略できる", ({ expect }) => {
+  // 準備
+  class DefaultMetaError extends I18nErrorBase {}
+  const meta = { code: "ERR" };
+
+  // 実行
+  const omitted = new DefaultMetaError("message");
+  const withMeta = new DefaultMetaError(meta, "with meta");
+
+  // 検証
+  expect(omitted.meta).toBeUndefined();
+  expect(omitted.message).toBe("message");
+  expect(withMeta.meta).toBe(meta);
+  expect(withMeta.message).toBe("with meta");
+});
+
+test("既定関数メッセージは初回読み取り前に差し替えた meta を反映する", ({ expect }) => {
+  // 準備
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    (meta) => `${meta.code}:${meta.value}`,
+  );
+  const replacement = {
+    code: "NEW",
+    value: 1,
+  };
+
+  // 実行
+  error.meta = replacement;
+  const message = error.message;
+
+  // 検証
+  expect(message).toBe("NEW:1");
+});
+
+test("既定関数メッセージは初回読み取り後に差し替えた meta を反映する", ({ expect }) => {
+  // 準備
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    (meta) => `${meta.code}:${meta.value}`,
+  );
+  const firstMessage = error.message;
+
+  // 実行
+  error.meta = {
+    code: "NEW",
+    value: 1,
+  };
+  const secondMessage = error.message;
+
+  // 検証
+  expect(firstMessage).toBe("ERR:0");
+  expect(secondMessage).toBe("NEW:1");
+});
+
+test("既定関数メッセージは meta のインプレース変異を反映する", ({ expect }) => {
+  // 準備
+  const meta = {
+    code: "ERR",
+    value: 0,
+  };
+  const error = new TestError(meta, (m) => `${m.code}:${m.value}`);
+
+  // 実行
+  const before = error.message;
+  meta.code = "MUTATED";
+  meta.value = 9;
+  const after = error.message;
+
+  // 検証
+  expect(before).toBe("ERR:0");
+  expect(after).toBe("MUTATED:9");
+});
+
+test("既定文字列メッセージは初回読み取り後に meta を差し替えても維持される", ({ expect }) => {
+  // 準備
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "fixed message",
+  );
+  const firstMessage = error.message;
+
+  // 実行
+  error.meta = {
+    code: "NEW",
+    value: 1,
+  };
+  const secondMessage = error.message;
+
+  // 検証
+  expect(firstMessage).toBe("fixed message");
+  expect(secondMessage).toBe("fixed message");
+});
+
+test("ErrorOptions が null またはプリミティブのとき例外にせず cause を定義しない", ({ expect }) => {
+  // 準備
+  const invalidOptions = [null, 0, "str", true, Symbol("s"), 1n];
+  const meta = {
+    code: "ERR",
+    value: 0,
+  };
+
+  // 実行・検証
+  for (const options of invalidOptions) {
+    const error = new TestError(meta, "message", makeOptions(options));
+    expect("cause" in error).toBe(false);
+  }
+});
+
+test("cause が undefined のオプションを渡したとき own の cause プロパティーが定義される", ({
+  expect,
+}) => {
+  // 準備
+  const options: ErrorOptions = { cause: undefined };
+
+  // 実行
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "message",
+    options,
+  );
+
+  // 検証
+  expect(Object.getOwnPropertyDescriptor(error, "cause")).toBeDefined();
+  expect("cause" in error ? error.cause : undefined).toBeUndefined();
+});
+
+test("cause を持たないオプションオブジェクトでは cause を定義しない", ({ expect }) => {
+  // 準備
+  const options: ErrorOptions = {};
+
+  // 実行
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "message",
+    options,
+  );
+
+  // 検証
+  expect(Object.getOwnPropertyDescriptor(error, "cause")).toBeUndefined();
+  expect("cause" in error).toBe(false);
+});
+
+test("関数オブジェクトの cause が採用される", ({ expect }) => {
+  // 準備
+  const cause = { detail: "function cause" };
+  const options = Object.assign(() => undefined, { cause });
+
+  // 実行
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "message",
+    makeOptions(options),
+  );
+
+  // 検証
+  expect("cause" in error ? error.cause : undefined).toBe(cause);
+});
+
+test("cause を持たない関数オブジェクトは無視される", ({ expect }) => {
+  // 実行
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "message",
+    makeOptions(noCauseFunction),
+  );
+
+  // 検証
+  expect("cause" in error).toBe(false);
+});
+
+test("プロトタイプから継承した cause が採用される", ({ expect }) => {
+  // 準備
+  const cause = new Error("inherited cause");
+  const options = makeOptions(Object.create({ cause }));
+
+  // 実行
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "message",
+    options,
+  );
+
+  // 検証
+  expect("cause" in error ? error.cause : undefined).toBe(cause);
+});
+
+test("prefix の getter は message 1 回の読み取りで 1 回だけ評価される", ({ expect }) => {
+  // 準備
+  let readCount = 0;
+  class PrefixGetterError extends I18nErrorBase<{ code: string }> {}
+  Object.defineProperty(PrefixGetterError, "prefix", {
+    get: () => {
+      readCount += 1;
+      return "[GET] ";
+    },
+    configurable: true,
+  });
+  const error = new PrefixGetterError({ code: "ERR" }, "message");
+
+  // 実行
+  const { message } = error;
+
+  // 検証
+  expect(message).toBe("[GET] message");
+  expect(readCount).toBe(1);
+});
+
+test("継承された static prefix と空文字の prefix と非文字列の prefix が扱われる", ({ expect }) => {
+  // 準備
+  class BasePrefixedError extends I18nErrorBase<{ code: string }> {
+    static {
+      this.prefix = "[BASE] ";
+    }
+  }
+  class InheritedPrefixError extends BasePrefixedError {}
+  class EmptyPrefixError extends I18nErrorBase<{ code: string }> {
+    static {
+      this.prefix = "";
+    }
+  }
+  const InheritedPrefixErrorWithNumber = class extends I18nErrorBase<{ code: string }> {};
+  Object.defineProperty(InheritedPrefixErrorWithNumber, "prefix", {
+    value: 123,
+    configurable: true,
+  });
+
+  // 実行
+  const inherited = new InheritedPrefixError({ code: "ERR" }, "message");
+  const empty = new EmptyPrefixError({ code: "ERR" }, "message");
+  const nonString = new InheritedPrefixErrorWithNumber({ code: "ERR" }, "message");
+
+  // 検証
+  expect(inherited.message).toBe("[BASE] message");
+  expect(empty.message).toBe("message");
+  expect(nonString.message).toBe("message");
 });
