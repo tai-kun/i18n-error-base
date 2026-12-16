@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     Von der Definition über Wechsel und Präfix bis zum Fallback.
   </Card>
   <Card title="Best Practices" href="/best-practices" icon="shield-check">
-    Drei Leitlinien für die Gestaltung öffentlicher Fehlerklassen.
+    Fünf Leitlinien für die Gestaltung öffentlicher Fehlerklassen.
   </Card>
   <Card title="API-Referenz" href="/api" icon="code">
     Spezifikation von `I18nErrorBase` und `setErrorMessage`.

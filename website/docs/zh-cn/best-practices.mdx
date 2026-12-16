@@ -1,6 +1,6 @@
 ---
 title: 最佳实践
-description: 设计公开错误类时的三条准则。
+description: 设计公开错误类时的五条准则。
 ---
 
 ## 不要通过构造函数参数接收消息 [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 没有元数据的错误的 `(options?: ErrorOptions)` 只有一个参数，因此是允许的。
+
+## 将 `prototype.name` 设置为类名 [#set-prototype-name]
+
+JavaScript 的 `Error` 不会自动将派生类名设置为 `name`。在公开的具体错误类中，请在 `static` 块中将 `this.prototype.name` 设置为类名，以便通过 `error.name`、`toString()`、堆栈跟踪和日志识别错误的种类。
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+在 `static` 块中设置到原型上，会对该类的所有实例生效，无需在构造函数中每次赋值。请在各具体类中设置自身的类名。
+
+## 在消息函数中通过 `meta` 变量引用 [#meta-variable]
+
+在传递给构造函数的默认消息函数和通过 `setErrorMessage` 注册的消息函数中，不要解构参数，请接收 `meta` 参数并从 `meta` 变量引用属性。
+
+推荐：
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+应避免的形式是解构参数并直接取出 `meta` 的属性。
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+通过 `meta` 变量，可以明确消息函数接收的参数是单一的 `meta`，与 `MessageFactory<TMeta>` 的签名一致。同时，也更容易从函数体中追踪依赖哪些元数据。
 
 :::tip
 基类构造函数的规范请参阅 [API 参考](/api#constructor)，从定义到切换的流程请参阅[使用方法](/usage)。

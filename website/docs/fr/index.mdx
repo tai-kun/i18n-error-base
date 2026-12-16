@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     De la définition au changement, au préfixe et au repli.
   </Card>
   <Card title="Bonnes pratiques" href="/best-practices" icon="shield-check">
-    Trois principes pour concevoir des classes d'erreur publiques.
+    Cinq principes pour concevoir des classes d'erreur publiques.
   </Card>
   <Card title="Référence API" href="/api" icon="code">
     Spécifications de `I18nErrorBase` et `setErrorMessage`.

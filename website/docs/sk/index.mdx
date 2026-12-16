@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     Od definície cez prepínanie, prefix až po fallback.
   </Card>
   <Card title="Osvedčené postupy" href="/best-practices" icon="shield-check">
-    Tri zásady pre návrh verejných chybových tried.
+    Päť zásad pre návrh verejných chybových tried.
   </Card>
   <Card title="Referenčná príručka API" href="/api" icon="code">
     Špecifikácia `I18nErrorBase` a `setErrorMessage`.

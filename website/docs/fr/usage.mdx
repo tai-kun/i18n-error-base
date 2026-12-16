@@ -32,13 +32,13 @@ export type BusinessRuleErrorArgs = BusinessRuleErrorMeta & ErrorOptions;
 export class BusinessRuleError extends I18nErrorBase<BusinessRuleErrorMeta> {
   public constructor(args: BusinessRuleErrorArgs) {
     const { code, limit, ...options } = args;
-    super({ code, limit }, ({ code, limit }) => `Code: ${code}, Limit: ${limit}`, options);
+    super({ code, limit }, (meta) => `Code: ${meta.code}, Limit: ${meta.limit}`, options);
   }
 }
 
 setErrorMessage(
   BusinessRuleError,
-  ({ code, limit }) => `コード: ${code}、制限: ${limit}`,
+  (meta) => `コード: ${meta.code}、制限: ${meta.limit}`,
   "ja",
 );
 
@@ -101,14 +101,14 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class TestError extends I18nErrorBase<{ code: string }> {}
 
-setErrorMessage(TestError, ({ code }) => `エラーコード: ${code}`, "ja");
+setErrorMessage(TestError, (meta) => `エラーコード: ${meta.code}`, "ja");
 setErrorMessage(TestError, "something went wrong", "en");
 ```
 
 Les chaînes sont aussi acceptées. Les langues peuvent être indiquées sous forme de tableaux.
 
 ```ts
-const message = ({ code }: { code: string }) => `エラーコード: ${code}`;
+const message = (meta: { code: string }) => `エラーコード: ${meta.code}`;
 setErrorMessage(TestError, message, ["ja", "ko", "zh"]);
 ```
 
@@ -152,7 +152,7 @@ class PrefixedError extends I18nErrorBase<{ code: string }> {
   }
 }
 
-setErrorMessage(PrefixedError, ({ code }) => `code is ${code}`, "ja");
+setErrorMessage(PrefixedError, (meta) => `code is ${meta.code}`, "ja");
 const error = new PrefixedError({ code: "ERR" }, "fallback");
 
 setGlobalConfig({ lang: "ja" });
@@ -185,7 +185,7 @@ export type BusinessRuleErrorArgs = BusinessRuleErrorMeta & ErrorOptions;
 export class BusinessRuleError extends I18nErrorBase<BusinessRuleErrorMeta> {
   public constructor(args: BusinessRuleErrorArgs) {
     const { code, limit, ...options } = args;
-    super({ code, limit }, ({ code, limit }) => `Code: ${code}, Limit: ${limit}`, options);
+    super({ code, limit }, (meta) => `Code: ${meta.code}, Limit: ${meta.limit}`, options);
   }
 }
 ```

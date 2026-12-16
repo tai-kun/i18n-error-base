@@ -1,6 +1,6 @@
 ---
 title: Bune practici
-description: Trei linii directoare pentru proiectarea claselor publice de eroare.
+description: Cinci linii directoare pentru proiectarea claselor publice de eroare.
 ---
 
 ## Nu primiți mesajul ca argument al constructorului [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ Evitați să scrieți direct un tip inline anonim pe clasă sau constructor.
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ Evitați un constructor care primește metadatele și `ErrorOptions` ca argument
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 Pentru o eroare fără metadate, `(options?: ErrorOptions)` are un singur argument și este permis.
+
+## Setați `prototype.name` la numele clasei [#set-prototype-name]
+
+`Error` din JavaScript nu setează automat numele unei clase derivate ca `name`. Într-o clasă de eroare concretă publică, setați `this.prototype.name` la numele clasei într-un bloc `static`, astfel încât `error.name`, `toString()`, urmele de stivă și jurnalele să poată identifica tipul erorii.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+Setarea `name` pe prototip într-un bloc `static` se aplică tuturor instanțelor acelei clase fără a-l atribui în constructor de fiecare dată. Setați numele propriu al fiecărei clase concrete.
+
+## Referiți variabila `meta` în funcțiile de mesaj [#meta-variable]
+
+Atât pentru funcția de mesaj implicită transmisă constructorului, cât și pentru funcțiile de mesaj înregistrate cu `setErrorMessage`, nu despărțiți parametrul prin destructurare. Acceptați argumentul `meta` și citiți proprietățile din variabila `meta`.
+
+Formă recomandată:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Evitați destructurarea parametrului pentru a extrage direct proprietăți din `meta`.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+Transmiterea variabilei `meta` face explicit că funcția de mesaj primește un singur argument de metadate, corespunzând semnăturii `MessageFactory<TMeta>`, și face mai ușor de văzut din corpul funcției de ce metadate depinde aceasta.
 
 :::tip
 Consultați [Referința API](/api#constructor) pentru specificația constructorului clasei de bază și [Utilizare](/usage) pentru fluxul de la definire la comutare.

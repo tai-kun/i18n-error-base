@@ -1,6 +1,6 @@
 ---
 title: Parhaat käytännöt
-description: Kolme ohjetta julkisten virheluokkien suunnitteluun.
+description: Viisi ohjetta julkisten virheluokkien suunnitteluun.
 ---
 
 ## Älä ota viestiä rakentajan argumentiksi [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ Vältä anonyymin rivissä olevan tyypin kirjoittamista suoraan luokkaan tai rak
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ Vältä rakentajaa, joka ottaa metatiedot ja `ErrorOptions`-valinnat erillisinä
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 Virheelle ilman metatietoja `(options?: ErrorOptions)` on yksi argumentti, joten se on sallittu.
+
+## Määritä `prototype.name` luokan nimeksi [#set-prototype-name]
+
+JavaScriptin `Error` ei aseta johdetun luokan nimeä automaattisesti `name`-ominaisuuteen. Julkisessa konkreettisessa virheluokassa aseta `this.prototype.name`-ominaisuudeksi luokan nimi `static`-lohkossa, jotta `error.name`, `toString()`, pinon jäljitys ja lokit voivat tunnistaa virheen tyypin.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+Nimen asettaminen prototyyppiin `static`-lohkossa koskee kaikkia kyseisen luokan instansseja ilman, että se pitää asettaa rakentajassa joka kerta. Aseta kunkin konkreettisen luokan oma nimi.
+
+## Viittaa `meta`-muuttujaan viestifunktioissa [#meta-variable]
+
+Sekä rakentajalle välitettävässä oletusviestifunktiossa että `setErrorMessage`-funktiolla rekisteröitävissä viestifunktioissa älä pura parametria. Ota vastaan `meta`-argumentti ja lue ominaisuudet `meta`-muuttujasta.
+
+Suositeltu:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Vältä tapaa, jossa parametri puretaan ja `meta`-muuttujan ominaisuudet luetaan suoraan.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+`meta`-muuttujan käyttäminen tekee selväksi, että viestifunktio saa yhden `meta`-argumentin, mikä vastaa `MessageFactory<TMeta>`-allekirjoitusta, ja helpottaa näkemään funktion rungosta, mistä metatiedoista funktio riippuu.
 
 :::tip
 Katso perusluokan rakentajan määritys [API-viitteestä](/api#constructor) ja kulku määrittämisestä kielen vaihtamiseen [käyttöohjeesta](/usage).

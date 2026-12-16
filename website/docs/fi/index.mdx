@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     Määrittämisestä kielen vaihtamiseen, etuliitteeseen ja varaviestiin.
   </Card>
   <Card title="Parhaat käytännöt" href="/best-practices" icon="shield-check">
-    Kolme ohjetta julkisten virheluokkien suunnitteluun.
+    Viisi ohjetta julkisten virheluokkien suunnitteluun.
   </Card>
   <Card title="API-viite" href="/api" icon="code">
     `I18nErrorBase`- ja `setErrorMessage`-määritykset.

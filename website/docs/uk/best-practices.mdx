@@ -1,6 +1,6 @@
 ---
 title: Найкращі практики
-description: Три настанови для проєктування публічних класів помилок.
+description: П'ять настанов для проєктування публічних класів помилок.
 ---
 
 ## Не приймайте повідомлення як аргумент конструктора [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 Для помилки без метаданих `(options?: ErrorOptions)` має один аргумент і є допустимим.
+
+## Установіть `prototype.name` як ім'я класу [#set-prototype-name]
+
+`Error` у JavaScript не встановлює автоматично ім'я похідного класу в `name`. У публічному конкретному класі помилки установіть `this.prototype.name` як ім'я класу в блоці `static`, щоб `error.name`, `toString()`, трасування стека та журнали могли визначити тип помилки.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+Установлення `name` на прототипі в блоці `static` застосовується до кожного екземпляра цього класу без потреби присвоювати його в конструкторі щоразу. Установіть власне ім'я для кожного конкретного класу.
+
+## Посилайтеся на змінну `meta` у функціях повідомлень [#meta-variable]
+
+У функції повідомлення за замовчуванням, що передається конструктору, та у функціях повідомлень, зареєстрованих через `setErrorMessage`, не деструктуризуйте параметр. Приймайте аргумент `meta` і читайте властивості через змінну `meta`.
+
+Рекомендовано:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Уникайте деструктуризації параметра й прямого читання властивостей `meta`.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+Використання змінної `meta` чітко показує, що функція повідомлення приймає один аргумент із метаданими, що відповідає сигнатурі `MessageFactory<TMeta>`, і полегшує розуміння з тіла функції, від яких метаданих вона залежить.
 
 :::tip
 Специфікацію конструктора базового класу дивіться в [Довіднику API](/api#constructor), а процес від визначення до перемикання — у [Використанні](/usage).

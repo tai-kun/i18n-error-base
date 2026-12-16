@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     מהגדרת מחלקה עד החלפת שפה, prefix ו-fallback.
   </Card>
   <Card title="שיטות עבודה מומלצות" href="/best-practices" icon="shield-check">
-    שלושה עקרונות לתכנון מחלקות שגיאה ציבוריות.
+    חמישה עקרונות לתכנון מחלקות שגיאה ציבוריות.
   </Card>
   <Card title="ייחוס API" href="/api" icon="code">
     המפרט של `I18nErrorBase` ושל `setErrorMessage`.

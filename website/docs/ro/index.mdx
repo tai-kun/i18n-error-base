@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     De la definire la comutare, prefix și fallback.
   </Card>
   <Card title="Bune practici" href="/best-practices" icon="shield-check">
-    Trei linii directoare pentru proiectarea claselor publice de eroare.
+    Cinci linii directoare pentru proiectarea claselor publice de eroare.
   </Card>
   <Card title="Referință API" href="/api" icon="code">
     Specificațiile `I18nErrorBase` și `setErrorMessage`.

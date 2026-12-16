@@ -1,6 +1,6 @@
 ---
 title: ベストプラクティス
-description: 公開エラークラスを設計するときの 3 つの指針です。
+description: 公開エラークラスを設計するときの 5 つの指針です。
 ---
 
 ## メッセージをコンストラクター引数で受け取らない [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 メタデータを持たないエラーの `(options?: ErrorOptions)` は 1 引数なので許容されます。
+
+## `prototype.name` にクラス名を設定する [#set-prototype-name]
+
+JavaScript の `Error` は派生クラス名を自動で `name` に設定しません。公開する具象エラークラスでは、`static` ブロックで `this.prototype.name` にクラス名を設定し、`error.name`、`toString()`、スタックトレース、ログでエラーの種類を識別できるようにしてください。
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+`static` ブロックでプロトタイプに設定すると、そのクラスのすべてのインスタンスで有効になり、コンストラクターごとに毎回代入する必要はありません。各具象クラスで自身のクラス名を設定してください。
+
+## メッセージ関数では `meta` 変数から参照する [#meta-variable]
+
+コンストラクターに渡す既定メッセージ関数と `setErrorMessage` に登録するメッセージ関数では、引数を分割代入せず、`meta` 引数を受け取ってプロパティーを `meta` 変数から参照してください。
+
+推奨:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+避けるべき形は、引数を分割代入して `meta` のプロパティーを直接取り出すことです。
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+`meta` 変数を通すことで、メッセージ関数が受け取る引数が `meta` 一つであることが明示され、`MessageFactory<TMeta>` のシグネチャーと一致します。また、本文からどのメタデータに依存しているかを追いやすくなります。
 
 :::tip
 基底クラスのコンストラクターの仕様は [API リファレンス](/api#constructor) を、定義から切り替えまでの流れは [使い方](/usage) を参照してください。

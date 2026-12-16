@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     정의부터 전환, prefix, 폴백까지 다룹니다.
   </Card>
   <Card title="모범 사례" href="/best-practices" icon="shield-check">
-    공개 오류 클래스를 설계하기 위한 3가지 지침입니다.
+    공개 오류 클래스를 설계하기 위한 5가지 지침입니다.
   </Card>
   <Card title="API 레퍼런스" href="/api" icon="code">
     `I18nErrorBase`와 `setErrorMessage`의 사양입니다.

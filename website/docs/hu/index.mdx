@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ A `message` minden olvasáskor a `lang` értékre hivatkozik. Váltson a példá
     A definíciótól a váltáson, a prefixen és a tartalék üzeneten át.
   </Card>
   <Card title="Bevált gyakorlatok" href="/best-practices" icon="shield-check">
-    Három irányelv nyilvános hibaosztályok tervezéséhez.
+    Öt irányelv nyilvános hibaosztályok tervezéséhez.
   </Card>
   <Card title="API-referencia" href="/api" icon="code">
     Az `I18nErrorBase` és a `setErrorMessage` specifikációja.

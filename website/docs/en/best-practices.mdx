@@ -1,6 +1,6 @@
 ---
 title: Best Practices
-description: Three guidelines for designing public error classes.
+description: Five guidelines for designing public error classes.
 ---
 
 ## Do not take the message as a constructor argument [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ Avoid writing an anonymous inline type directly on the class or constructor.
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ Avoid a constructor that takes metadata and `ErrorOptions` as separate positiona
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 For an error without metadata, `(options?: ErrorOptions)` has a single argument and is allowed.
+
+## Set `prototype.name` to the class name [#set-prototype-name]
+
+JavaScript's `Error` does not automatically set a derived class name as `name`. In a public concrete error class, set `this.prototype.name` to the class name in a `static` block so that `error.name`, `toString()`, stack traces, and logs can identify the type of error.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+Setting `name` on the prototype in a `static` block applies to every instance of that class without assigning it in the constructor each time. Set each concrete class's own name.
+
+## Refer to the meta variable in message functions [#meta-variable]
+
+For both the default message function passed to the constructor and the message functions registered with `setErrorMessage`, do not destructure the parameter. Accept the `meta` argument and read properties from the `meta` variable instead.
+
+Recommended:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Avoid destructuring the parameter to read properties directly.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+Passing the `meta` variable makes it explicit that the message function receives one metadata argument, matching the `MessageFactory<TMeta>` signature, and makes it easier to see from the body which metadata the function depends on.
 
 :::tip
 See the [API Reference](/api#constructor) for the base class constructor specification and [Usage](/usage) for the flow from definition to switching.

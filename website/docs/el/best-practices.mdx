@@ -1,6 +1,6 @@
 ---
 title: Βέλτιστες πρακτικές
-description: Τρεις οδηγίες για τον σχεδιασμό δημόσιων κλάσεων σφάλματος.
+description: Πέντε οδηγίες για τον σχεδιασμό δημόσιων κλάσεων σφάλματος.
 ---
 
 ## Μην λαμβάνετε το μήνυμα ως όρισμα του κατασκευαστή [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 Για σφάλμα χωρίς μεταδεδομένα, το `(options?: ErrorOptions)` έχει ένα όρισμα και επιτρέπεται.
+
+## Ορίστε το `prototype.name` στο όνομα της κλάσης [#set-prototype-name]
+
+Το `Error` της JavaScript δεν ορίζει αυτόματα το όνομα μιας παράγωγης κλάσης ως `name`. Σε μια δημόσια συγκεκριμένη κλάση σφάλματος, ορίστε το `this.prototype.name` στο όνομα της κλάσης μέσα σε ένα μπλοκ `static`, ώστε τα `error.name`, `toString()`, ίχνη στοίβας και αρχεία καταγραφής να μπορούν να αναγνωρίζουν τον τύπο του σφάλματος.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+Ο ορισμός του `name` στο πρωτότυπο μέσα σε ένα μπλοκ `static` ισχύει για κάθε στιγμιότυπο αυτής της κλάσης, χωρίς να χρειάζεται εκχώρηση σε κάθε κατασκευαστή. Ορίστε το δικό του όνομα σε κάθε συγκεκριμένη κλάση.
+
+## Αναφέρετε τη μεταβλητή `meta` στις συναρτήσεις μηνυμάτων [#meta-variable]
+
+Τόσο στην προεπιλεγμένη συνάρτηση μηνύματος που περνά στον κατασκευαστή όσο και στις συναρτήσεις μηνυμάτων που καταχωρούνται με το `setErrorMessage`, μην αποδομείτε την παράμετρο. Δεχτείτε το όρισμα `meta` και διαβάστε τις ιδιότητες από τη μεταβλητή `meta`.
+
+Συνιστώμενο:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Αποφύγετε τη μορφή που αποδομεί την παράμετρο για να διαβάσει απευθείας ιδιότητες του `meta`.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+Η διαβίβαση της μεταβλητής `meta` καθιστά σαφές ότι η συνάρτηση μηνύματος λαμβάνει ένα όρισμα μεταδεδομένων, κάτι που αντιστοιχεί στην υπογραφή του `MessageFactory<TMeta>`, και διευκολύνει να φανεί από το σώμα σε ποια μεταδεδομένα βασίζεται.
 
 :::tip
 Δείτε την [Αναφορά API](/api#constructor) για την προδιαγραφή του κατασκευαστή της βασικής κλάσης και τη [Χρήση](/usage) για τη ροή από τον ορισμό έως την εναλλαγή.

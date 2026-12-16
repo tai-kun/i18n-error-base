@@ -1,6 +1,6 @@
 ---
 title: بهترین شیوه‌ها
-description: سه راهنمای طراحی کلاس‌های خطای عمومی.
+description: پنج راهنمای طراحی کلاس‌های خطای عمومی.
 ---
 
 ## پیام را به‌عنوان آرگومان سازنده دریافت نکنید [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 برای خطای بدون دادهٔ همراه، `(options?: ErrorOptions)` یک آرگومان دارد و مجاز است.
+
+## `prototype.name` را به نام کلاس تنظیم کنید [#set-prototype-name]
+
+`Error` در جاوااسکریپت نام کلاس مشتق را به‌طور خودکار در `name` قرار نمی‌دهد. در کلاس خطای عینی عمومی، در بلوک `static` مقدار `this.prototype.name` را به نام کلاس تنظیم کنید تا `error.name`، `toString()`، ردپای پشته و گزارش‌ها بتوانند نوع خطا را تشخیص دهند.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+تنظیم `name` روی نمونهٔ اولیه در بلوک `static` برای همهٔ نمونه‌های آن کلاس اعمال می‌شود و نیازی به انتساب آن در هر بار در سازنده نیست. نام هر کلاس عینی را در همان کلاس تنظیم کنید.
+
+## در تابع‌های پیام از متغیر `meta` ارجاع دهید [#meta-variable]
+
+در تابع پیام پیش‌فرض که به سازنده داده می‌شود و تابع‌های پیامی که با `setErrorMessage` ثبت می‌شوند، آرگومان را تجزیه (destructure) نکنید؛ آرگومان `meta` را دریافت کنید و ویژگی‌ها را از متغیر `meta` بخوانید.
+
+توصیه‌شده:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+شکلی که باید از آن بپرهیزید تجزیهٔ آرگومان برای بیرون کشیدن مستقیم ویژگی‌های `meta` است.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+عبور از متغیر `meta` روشن می‌کند که تابع پیام یک آرگومان دادهٔ همراه دریافت می‌کند و با امضای `MessageFactory<TMeta>` می‌خواند. همچنین دنبال کردن اینکه بدنه به کدام دادهٔ همراه وابسته است آسان‌تر می‌شود.
 
 :::tip
 برای مشخصات سازندهٔ کلاس پایه [مرجع API](/api#constructor) و برای روند تعریف تا جابه‌جایی [طرز استفاده](/usage) را ببینید.

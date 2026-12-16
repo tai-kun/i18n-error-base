@@ -1,6 +1,6 @@
 ---
 title: أفضل الممارسات
-description: ثلاث إرشادات لتصميم فئات الأخطاء العامة.
+description: خمس إرشادات لتصميم فئات الأخطاء العامة.
 ---
 
 ## لا تستقبل الرسالة كوسيط في المُنشئ [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 للأخطاء التي لا تحمل بيانات وصفية، `(options?: ErrorOptions)` له وسيط واحد فهو مسموح.
+
+## عيّن `prototype.name` إلى اسم الفئة [#set-prototype-name]
+
+لا تُعيّن `Error` في JavaScript اسم الفئة المشتقة تلقائيًا في `name`. في فئة خطأ عينية عامة، عيّن `this.prototype.name` إلى اسم الفئة داخل كتلة `static` حتى تتمكن `error.name` و`toString()` وآثار المكدس والسجلات من تمييز نوع الخطأ.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+عند تعيين `name` على النموذج الأولي داخل كتلة `static`، يسري ذلك على كل نسخة من تلك الفئة دون إسناده في المُنشئ في كل مرة. عيّن اسم كل فئة عينية خاصًا بها.
+
+## استخدم متغير `meta` في دوال الرسائل [#meta-variable]
+
+في دالة الرسالة الافتراضية الممرّرة إلى المُنشئ ودوال الرسائل المسجلة عبر `setErrorMessage`، لا تفكّك الوسيط، بل استقبل وسيط `meta` واقرأ الخصائص من متغير `meta`.
+
+الموصى به:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+الشكل الذي يجب تجنّبه هو تفكيك الوسيط لاستخراج خصائص `meta` مباشرة.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+يوضّح تمرير متغير `meta` أن دالة الرسالة تستقبل وسيط بيانات وصفية واحدًا، بما يتوافق مع توقيع `MessageFactory<TMeta>`، كما يسهّل تتبّع البيانات الوصفية التي تعتمد عليها الدالة من جسمها.
 
 :::tip
 راجع [مرجع API](/api#constructor) لمواصفات مُنشئ الفئة الأساسية، و[الاستخدام](/usage) لرحلة التعريف حتى التبديل.

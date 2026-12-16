@@ -1,25 +1,25 @@
 ---
 name: i18n-error-base
-description: "i18n-error-base で Valibot の言語設定と連動する Error クラスを定義・翻訳・改善するときに使います。I18nErrorBase の継承、setErrorMessage による言語別メッセージ登録、メッセージ解決の仕様、設計のベストプラクティス、テストの検証方法を提供します。"
+description: "Use when defining, refactoring, or translating Error classes with i18n-error-base and Valibot language settings. Covers installation, message registration, runtime resolution, type-safe constructors, and public error class design best practices."
 ---
 
 # i18n-error-base
 
-## 概要
+## Overview
 
-`i18n-error-base` は、Valibot の `setGlobalConfig({ lang })` と連動し、`message` を読み取り時に動的に解決する `Error` の基底クラス `I18nErrorBase` を提供します。`lang` が未設定のときは `"en"` として扱います。
+`i18n-error-base` provides `I18nErrorBase`, a base `Error` class that resolves `message` dynamically on each read in sync with Valibot's `setGlobalConfig({ lang })`. When `lang` is unset, it is treated as `"en"`.
 
-公開する具象エラークラスは `I18nErrorBase` を継承して定義し、言語ごとのメッセージは `setErrorMessage` で登録します。
+Define public concrete error classes by extending `I18nErrorBase`, and register per-language messages with `setErrorMessage`.
 
-## インストール
+## Installation
 
 ```sh
 npm i i18n-error-base
 ```
 
-`valibot` は peer 依存ではなく通常の依存パッケージとして自動的にインストールされます。対応範囲は `>=0.28.0 <2.0.0` です。`valibot` はバンドルされないため、呼び出し側の環境にもインストールされます。
+`valibot` is installed automatically as a regular dependency, not a peer dependency. The supported range is `>=0.28.0 <2.0.0`. `valibot` is not bundled, so it is also installed in the caller's environment.
 
-## 基本的な使い方
+## Basic Usage
 
 ```ts
 import { setGlobalConfig } from "valibot";
@@ -33,14 +33,18 @@ export type NotFoundErrorMeta = {
 export type NotFoundErrorArgs = NotFoundErrorMeta & ErrorOptions;
 
 export class NotFoundError extends I18nErrorBase<NotFoundErrorMeta> {
+  static {
+    this.prototype.name = "NotFoundError";
+  }
+
   public constructor(args: NotFoundErrorArgs) {
     const { resource, ...options } = args;
-    super({ resource }, ({ resource }) => `Resource not found: ${resource}`, options);
+    super({ resource }, (meta) => `Resource not found: ${meta.resource}`, options);
   }
 }
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `Resource missing: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" });
 
@@ -54,23 +58,23 @@ setGlobalConfig({ lang: "fr" });
 console.log(error.message);
 ```
 
-上記の `error.message` は、`ja` では登録済みの日本語メッセージ、`en` では登録済みの英語メッセージ、未登録の `fr` ではコンストラクターに渡した既定メッセージ `Resource not found: user` を返します。`cause` を渡す場合は `new NotFoundError({ resource: "user", cause })` のように `ErrorOptions` として指定できます。
+In the example above, `error.message` returns the registered message `Resource missing: user` for `ja`, the registered message `Resource not found: user` for `en`, and the constructor's default message `Resource not found: user` for the unregistered `fr`. To pass `cause`, specify it as `ErrorOptions`, as in `new NotFoundError({ resource: "user", cause })`.
 
-## メッセージ解決の仕様
+## Message Resolution
 
-`message` は読むたびに、現在の `lang` と `setErrorMessage` の登録内容を参照します。
+`message` refers to the current `lang` and the registrations made with `setErrorMessage` every time it is read.
 
-1. `getGlobalConfig()` から `lang` を取得します。未設定なら `"en"` です。
-2. そのクラスと `lang` の組み合わせで登録されたファクトリーがあれば、現在の `this.meta` を渡して実行した結果を使います。
-3. 登録がなければ、コンストラクターの既定メッセージを使います。既定メッセージがファクトリーの場合は、次回の読み取り時に現在の `this.meta` を受け取ります。
-4. `static prefix` が設定されていれば、解決後のメッセージの先頭に付けます。
+1. Get `lang` from `getGlobalConfig()`. When unset, it is `"en"`.
+2. If a factory is registered for the combination of the class and `lang`, use the result of invoking it with the current `this.meta`.
+3. If nothing is registered, use the constructor's default message. When the default message is a factory, it receives the current `this.meta` on the next read.
+4. If `static prefix` is set, prepend it to the resolved message.
 
-- 登録はインスタンス生成後や `message` の初回読み取り後に行っても、既存インスタンスの次回以降の読み取りに反映されます。
-- `meta` は公開プロパティーで、書き換え可能です。書き換えた内容は次回の読み取りから反映されます。
-- `static prefix` は空文字なら無視されます。サブクラスに継承されます。
-- `cause` は `ErrorOptions` として渡せます。
-- `message` は列挙可能です。`instanceof Error`、`instanceof I18nErrorBase`、`instanceof <具象クラス>` はすべて成立します。
-- `toString()` は解決後のメッセージを含みます。
+- Registrations made after instance creation or after the first read of `message` still take effect on the next and subsequent reads of existing instances.
+- `meta` is a public, writable property. Changes take effect on the next read.
+- `static prefix` is ignored when it is an empty string. It is inherited by subclasses.
+- `cause` can be passed as `ErrorOptions`.
+- `message` is enumerable. `instanceof Error`, `instanceof I18nErrorBase`, and `instanceof <ConcreteClass>` all hold.
+- `toString()` includes the resolved message.
 
 ```ts
 class PrefixedError extends I18nErrorBase<{ readonly code: string }> {
@@ -79,8 +83,8 @@ class PrefixedError extends I18nErrorBase<{ readonly code: string }> {
   }
 }
 
-setErrorMessage(PrefixedError, ({ code }) => `コード: ${code}`, "ja");
-const error = new PrefixedError({ code: "ERR" }, "既定メッセージ");
+setErrorMessage(PrefixedError, (meta) => `Code: ${meta.code}`, "ja");
+const error = new PrefixedError({ code: "ERR" }, "default message");
 
 setGlobalConfig({ lang: "ja" });
 console.log(error.message);
@@ -89,9 +93,9 @@ setGlobalConfig({ lang: "en" });
 console.log(error.message);
 ```
 
-この例では `ja` で `[ERROR] コード: ERR`、`en` で `[ERROR] 既定メッセージ` になります。
+In this example, the `ja` message is `[ERROR] Code: ERR` and the `en` message is `[ERROR] default message`.
 
-## `setErrorMessage` の仕様
+## `setErrorMessage` Specification
 
 ```ts
 function setErrorMessage<TReference extends I18nErrorBaseConstructor>(
@@ -101,20 +105,20 @@ function setErrorMessage<TReference extends I18nErrorBaseConstructor>(
 ): void;
 ```
 
-- 登録はクラスごとに管理されます。親クラスへの登録は子クラスに継承されません。継承関係ではなく、登録時と参照時のコンストラクターが一致したときだけ使われます。
-- `message` には文字列または `(meta) => string` のファクトリーを指定できます。ファクトリーの `meta` の型は対象クラスから推論されます。
-- `lang` には単一の言語コード、または配列などのイテラブルを指定できます。
-- 同じクラス・同じ言語へ再登録すると上書きされます。
-- 言語コードは正規化しません。`"en"` と `"en-US"` は別のキーとして扱われるため、必要なコードを明示的に登録してください。フォールバックチェーンもありません。
+- Registrations are managed per class. Registrations on a parent class are not inherited by subclasses. They are used only when the constructor at registration time and the constructor at reference time match, not based on inheritance.
+- `message` accepts either a string or a `(meta) => string` factory. The type of the factory's `meta` is inferred from the target class.
+- `lang` accepts a single language code or an iterable such as an array.
+- Re-registering the same class and language overwrites the previous registration.
+- Language codes are not normalized. `"en"` and `"en-US"` are treated as separate keys, so register the required codes explicitly. There is no fallback chain.
 
 ```ts
-setErrorMessage(PrefixedError, ({ code }) => `コード: ${code}`, ["ja", "ja-JP"]);
+setErrorMessage(PrefixedError, (meta) => `Code: ${meta.code}`, ["ja", "ja-JP"]);
 setErrorMessage(PrefixedError, "An error occurred", ["en", "en-US"]);
 ```
 
-## 型とコンストラクター
+## Types and Constructors
 
-`I18nErrorBase<TMeta extends ErrorMeta | undefined>` の型引数 `TMeta` には、メタデータの型か `undefined` を指定します。`ErrorMeta` は読み取り専用の任意プロパティーを持つ型です。
+The type argument `TMeta` of `I18nErrorBase<TMeta extends ErrorMeta | undefined>` is either a metadata type or `undefined`. `ErrorMeta` is a type with readonly optional properties.
 
 ```ts
 type ErrorMeta = {
@@ -122,22 +126,22 @@ type ErrorMeta = {
 };
 ```
 
-コンストラクターは `meta`、メッセージ（文字列または `MessageFactory<TMeta>`）、省略可能な `ErrorOptions` を受け取ります。`TMeta` が `undefined` を含まない場合は `meta` が必須です。
+The constructor takes `meta`, a message (a string or `MessageFactory<TMeta>`), and optional `ErrorOptions`. When `TMeta` does not include `undefined`, `meta` is required.
 
 ```ts
 new MyError(meta, message, options?)
 ```
 
-`TMeta` が `undefined` を含む場合は `meta` を省略できます。メタデータなしのエラーには `I18nErrorBase<undefined>` を使います。
+When `TMeta` includes `undefined`, `meta` can be omitted. Use `I18nErrorBase<undefined>` for errors without metadata.
 
 ```ts
 class NoMetaError extends I18nErrorBase<undefined> {}
 
 const a = new NoMetaError("no meta");
-const b = new NoMetaError(undefined, "no meta", { cause: new Error("原因") });
+const b = new NoMetaError(undefined, "no meta", { cause: new Error("cause") });
 ```
 
-`setErrorMessage` の第 1 引数には `I18nErrorBaseConstructor` が使われます。任意の引数シグネチャーを持つ派生クラスを受け付け、`I18nErrorBase` を継承しないクラスは型エラーになります。
+The first parameter of `setErrorMessage` uses `I18nErrorBaseConstructor`. It accepts derived classes with any argument signature, and classes that do not extend `I18nErrorBase` produce a type error.
 
 ```ts
 interface I18nErrorBaseConstructor {
@@ -145,15 +149,15 @@ interface I18nErrorBaseConstructor {
 }
 ```
 
-## ベストプラクティス
+## Best Practices
 
-### 1. 公開する具象クラスはメッセージをコンストラクター引数で受け取らない
+### 1. Do not take the message as a constructor argument in public concrete classes
 
-`message` は読み取り時に `lang` と `setErrorMessage` の登録内容から解決されます。公開する具象エラークラスがメッセージ文字列やメッセージファクトリーを引数に取ると、呼び出し側が文言を固定してしまい、言語切り替えや登録済みメッセージと一貫しなくなります。
+`message` is resolved on each read from `lang` and the registrations made with `setErrorMessage`. If a public concrete error class takes a message string or message factory as an argument, callers freeze the wording, which becomes inconsistent with language switching and registered messages.
 
-既定メッセージはクラス内で固定し、翻訳や上書きは `setErrorMessage` で行ってください。
+Fix the default message inside the class, and use `setErrorMessage` for translations and overrides.
 
-推奨:
+Recommended:
 
 ```ts
 export type ExampleErrorMeta = {
@@ -162,12 +166,12 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
 
-避けるべき例:
+Avoid:
 
 ```ts
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
@@ -177,13 +181,13 @@ export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
 }
 ```
 
-`I18nErrorBase` 基底クラス自身のコンストラクターは、未登録言語用の既定メッセージを `message` 引数として受け取ります。この指針は基底クラスの API 仕様ではなく、公開する具象クラスの設計に関するものです。
+The `I18nErrorBase` base class constructor itself accepts a default message for unregistered languages as its `message` argument. This guideline concerns the design of public concrete classes, not the base class API specification.
 
-### 2. メタデータは名前付きの読み取り専用型を定義して export する
+### 2. Define and export a named readonly metadata type
 
-メタデータを持つときは、匿名のインライン型ではなく名前付きの読み取り専用型（`export type ...Meta`）を定義し、`I18nErrorBase<...Meta>` に渡して公開 API として export してください。呼び出し側や `setErrorMessage` のファクトリーから再利用できます。
+When an error carries metadata, define a named readonly type (`export type ...Meta`) instead of an anonymous inline type, pass it to `I18nErrorBase<...Meta>`, and export it as part of the public API. It can be reused by callers and by factories registered with `setErrorMessage`.
 
-推奨:
+Recommended:
 
 ```ts
 export type ExampleErrorMeta = {
@@ -192,30 +196,30 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
-setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+setErrorMessage(ExampleError, (meta) => `Error: ${meta.id}`, "ja");
 ```
 
-避けるべき例:
+Avoid:
 
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
 
-メタデータを持たない場合は `I18nErrorBase<undefined>` を使います。
+When an error has no metadata, use `I18nErrorBase<undefined>`.
 
-### 3. コンストラクター引数は最大 1 つにする
+### 3. Take at most one constructor argument
 
-公開する具象クラスのコンストラクター引数は 1 つまでにしてください。メタデータと `ErrorOptions` の両方を受ける場合は `...Args = ...Meta & ErrorOptions` を定義し、分割代入で `meta` と残りの `options` に分けて `super(meta, factory, options)` に渡します。将来メタデータへ項目を追加しても引数の順番が変わらず、`ErrorOptions` とも自然に合成できます。
+Limit public concrete class constructors to one argument. When receiving both metadata and `ErrorOptions`, define `...Args = ...Meta & ErrorOptions`, destructure into `meta` and the remaining `options`, and pass them to `super(meta, factory, options)`. This avoids reordering arguments and breaking changes when metadata fields are added later, and it composes naturally with `ErrorOptions`.
 
-推奨:
+Recommended:
 
 ```ts
 export type ExampleErrorMeta = {
@@ -232,17 +236,17 @@ export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
 }
 ```
 
-避けるべき例:
+Avoid:
 
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
-メタデータを持たないエラーの `(options?: ErrorOptions)` は 1 引数なので許容されます。
+For an error without metadata, `(options?: ErrorOptions)` has a single argument and is allowed.
 
 ```ts
 export class ExampleError extends I18nErrorBase<undefined> {
@@ -252,11 +256,67 @@ export class ExampleError extends I18nErrorBase<undefined> {
 }
 ```
 
-## テスト・検証のチェックリスト
+### 4. Set the error name on prototype.name in a static block
 
-- 言語切り替えは `setGlobalConfig({ lang })` で行い、同一インスタンスの `error.message` が切り替わることを確認する。
-- 登録はクラス単位です。親クラスに登録しても子クラスには反映されないこと、子クラスには別途登録が必要であることを必要に応じて検証する。
-- 未登録言語ではコンストラクターの既定メッセージにフォールバックすることを検証する。
-- インスタンス生成後や `message` の初回読み取り後に `setErrorMessage` で登録しても、既存インスタンスの次回読み取りに反映されることを検証する。
-- `meta` を書き換えると、既定メッセージのファクトリーも含めて次回読み取りから現在の `meta` が使われることを検証する。
-- `static prefix`、`cause`、`instanceof`、`toString()`、`message` の列挙可能性など、`Error` としての振る舞いを必要に応じて確認する。
+JavaScript's `Error` does not automatically set a derived class name as `name`. In public concrete error classes, set the class name on `this.prototype.name` in a `static` block so that `error.name`, `toString()`, stack traces, and logs can identify the type of error.
+
+Recommended:
+
+```ts
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+Setting it on the prototype in a `static` block applies to every instance of the class and avoids assigning it in the constructor each time. Set each concrete class's own class name.
+
+### 5. Refer to the meta variable in message functions
+
+For both the default message function passed to the constructor and the message functions registered with `setErrorMessage`, do not destructure the parameter. Accept the `meta` argument and read properties from the `meta` variable instead.
+
+Recommended:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `Error: ${meta.id}`, "ja");
+```
+
+Avoid destructuring the parameter to read properties from `meta` directly.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `Error: ${id}`, "ja");
+```
+
+Passing the `meta` variable makes it explicit that the message function receives one metadata argument, matching the `MessageFactory<TMeta>` signature, and makes it easier to see from the body which metadata the function depends on.
+
+## Testing and Verification Checklist
+
+- Switch languages with `setGlobalConfig({ lang })` and verify that `error.message` changes on the same instance.
+- Registrations are per class. Verify as needed that registering on a parent class does not affect subclasses and that subclasses require their own registration.
+- Verify that unregistered languages fall back to the constructor's default message.
+- Verify that calling `setErrorMessage` after instance creation or after the first read of `message` is reflected on the next read of existing instances.
+- Verify that changing `meta` causes the current `meta`, including in the default message factory, to be used on the next read.
+- Confirm that `error.name` is the concrete class name and that `toString()` and stack traces identify the type of error.
+- Confirm that message functions use the `(meta) => ...` form and read properties from the `meta` variable.
+- Verify `Error` behavior such as `static prefix`, `cause`, `instanceof`, `toString()`, and `message` enumerability as needed.

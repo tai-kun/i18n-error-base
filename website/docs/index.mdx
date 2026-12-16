@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     定義から切り替え、prefix、フォールバックまで扱います。
   </Card>
   <Card title="ベストプラクティス" href="/best-practices" icon="shield-check">
-    公開エラークラスを設計するための 3 つの指針です。
+    公開エラークラスを設計するための 5 つの指針です。
   </Card>
   <Card title="API リファレンス" href="/api" icon="code">
     `I18nErrorBase` と `setErrorMessage` の仕様です。

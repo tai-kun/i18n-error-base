@@ -1,6 +1,6 @@
 ---
 title: Praktik Terbaik
-description: Tiga pedoman untuk merancang kelas kesalahan publik.
+description: Lima pedoman untuk merancang kelas kesalahan publik.
 ---
 
 ## Jangan menerima pesan sebagai argumen konstruktor [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ Hindari menulis tipe inline anonim langsung pada kelas atau konstruktor.
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ Hindari konstruktor yang menerima metadata dan `ErrorOptions` sebagai argumen po
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 Untuk kesalahan tanpa metadata, `(options?: ErrorOptions)` adalah satu argumen sehingga diperbolehkan.
+
+## Tetapkan `prototype.name` ke nama kelas [#set-prototype-name]
+
+`Error` JavaScript tidak secara otomatis menetapkan nama kelas turunan sebagai `name`. Dalam kelas kesalahan konkret publik, tetapkan nama kelas ke `this.prototype.name` dalam blok `static` agar `error.name`, `toString()`, jejak tumpukan, dan log dapat mengidentifikasi jenis kesalahan.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+Menetapkan `name` pada prototipe dalam blok `static` berlaku untuk semua instans kelas tersebut tanpa perlu menetapkannya setiap kali di konstruktor. Tetapkan nama masing-masing kelas konkret itu sendiri.
+
+## Rujuk variabel `meta` dalam fungsi pesan [#meta-variable]
+
+Untuk fungsi pesan default yang diteruskan ke konstruktor dan fungsi pesan yang didaftarkan dengan `setErrorMessage`, jangan mendestrukturisasi parameter. Terima argumen `meta` dan baca properti dari variabel `meta`.
+
+Direkomendasikan:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Hindari mendestrukturisasi parameter untuk mengambil properti `meta` secara langsung.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+Meneruskan variabel `meta` membuat eksplisit bahwa fungsi pesan menerima satu argumen metadata, yang sesuai dengan tanda tangan `MessageFactory<TMeta>`, dan memudahkan untuk melihat dari isi fungsi metadata mana yang digunakan.
 
 :::tip
 Lihat [Referensi API](/api#constructor) untuk spesifikasi konstruktor kelas dasar dan [Penggunaan](/usage) untuk alur dari definisi hingga pengalihan.

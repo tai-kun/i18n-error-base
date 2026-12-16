@@ -1,6 +1,6 @@
 ---
 title: En İyi Uygulamalar
-description: Herkese açık hata sınıflarını tasarlamak için üç yönerge.
+description: Herkese açık hata sınıflarını tasarlamak için beş yönerge.
 ---
 
 ## Mesajı oluşturucu bağımsız değişkeni olarak almayın [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ Sınıf veya oluşturucu üzerinde doğrudan anonim satır içi tür yazmaktan k
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ Meta veri ile `ErrorOptions` değerini ayrı konumsal bağımsız değişkenler 
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 Meta veri taşımayan bir hata için `(options?: ErrorOptions)` tek bağımsız değişkenlidir ve izin verilir.
+
+## `prototype.name` değerini sınıf adına ayarlayın [#set-prototype-name]
+
+JavaScript'te `Error`, türetilmiş bir sınıf adını otomatik olarak `name` olarak ayarlamaz. Herkese açık bir somut hata sınıfında, `error.name`, `toString()`, yığın izleri ve günlüklerin hata türünü tanımlayabilmesi için `this.prototype.name` değerini `static` blok içinde sınıf adına ayarlayın.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+Bir `static` blok içinde prototip üzerinde `name` ayarlamak, her seferinde oluşturucuda atama yapmadan o sınıfın tüm örnekleri için geçerli olur. Her somut sınıf için kendi adını ayarlayın.
+
+## Mesaj işlevlerinde `meta` değişkeni üzerinden başvurun [#meta-variable]
+
+Oluşturucuya geçirilen varsayılan mesaj işlevinde ve `setErrorMessage` ile kaydedilen mesaj işlevlerinde parametreyi parçalamayın. `meta` bağımsız değişkenini alın ve özelliklere `meta` değişkeni üzerinden erişin.
+
+Önerilen:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Parametreyi parçalayarak `meta` özelliklerini doğrudan okumaktan kaçının.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+`meta` değişkenini kullanmak, mesaj işlevinin tek bir metadata bağımsız değişkeni aldığını açıkça gösterir; bu da `MessageFactory<TMeta>` imzasıyla uyumludur ve işlev gövdesinden hangi metadata bilgisine bağımlı olduğunu görmeyi kolaylaştırır.
 
 :::tip
 Temel sınıf oluşturucusunun belirtimi için [API Referansı](/api#constructor), tanımdan değiştirmeye kadar olan akış için [Kullanım](/usage) bölümüne bakın.

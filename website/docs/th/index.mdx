@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     จากการกำหนดถึงการสลับ prefix และ fallback
   </Card>
   <Card title="แนวปฏิบัติที่ดีที่สุด" href="/best-practices" icon="shield-check">
-    แนวทาง 3 ข้อสำหรับการออกแบบคลาสข้อผิดพลาดสาธารณะ
+    แนวทาง 5 ข้อสำหรับการออกแบบคลาสข้อผิดพลาดสาธารณะ
   </Card>
   <Card title="ข้อมูลอ้างอิง API" href="/api" icon="code">
     ข้อมูลจำเพาะของ `I18nErrorBase` และ `setErrorMessage`

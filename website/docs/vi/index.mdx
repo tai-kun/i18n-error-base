@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     Từ định nghĩa đến chuyển ngôn ngữ, prefix và fallback.
   </Card>
   <Card title="Thực hành tốt nhất" href="/best-practices" icon="shield-check">
-    Ba nguyên tắc để thiết kế error class công khai.
+    Năm nguyên tắc để thiết kế error class công khai.
   </Card>
   <Card title="Tham chiếu API" href="/api" icon="code">
     Đặc tả `I18nErrorBase` và `setErrorMessage`.

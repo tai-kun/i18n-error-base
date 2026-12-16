@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     從定義到切換、前綴、退回。
   </Card>
   <Card title="最佳實務" href="/best-practices" icon="shield-check">
-    設計公開錯誤類別的三項方針。
+    設計公開錯誤類別的五項方針。
   </Card>
   <Card title="API 參考" href="/api" icon="code">
     `I18nErrorBase` 與 `setErrorMessage` 的規格。

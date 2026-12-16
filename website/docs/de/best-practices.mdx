@@ -1,6 +1,6 @@
 ---
 title: Best Practices
-description: Drei Leitlinien für die Gestaltung öffentlicher Fehlerklassen.
+description: Fünf Leitlinien für die Gestaltung öffentlicher Fehlerklassen.
 ---
 
 ## Keine Nachricht als Konstruktorargument entgegennehmen [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ Zu vermeiden ist das direkte Schreiben eines anonymen Inline-Typs auf der Klasse
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ Zu vermeiden ist ein Konstruktor, der Metadaten und `ErrorOptions` als getrennte
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 Bei einem Fehler ohne Metadaten hat `(options?: ErrorOptions)` ein einziges Argument und ist zulässig.
+
+## `prototype.name` auf den Klassennamen setzen [#set-prototype-name]
+
+JavaScripts `Error` setzt nicht automatisch den Namen einer abgeleiteten Klasse als `name`. Legen Sie in einer öffentlichen konkreten Fehlerklasse in einem `static`-Block `this.prototype.name` auf den Klassennamen fest, damit `error.name`, `toString()`, Stacktraces und Logs die Art des Fehlers identifizieren können.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+Wird `name` auf dem Prototyp in einem `static`-Block gesetzt, gilt das für jede Instanz dieser Klasse, ohne dass es im Konstruktor jedes Mal zugewiesen werden muss. Setzen Sie den eigenen Namen jeder konkreten Klasse.
+
+## In Nachrichtenfunktionen auf die Variable `meta` verweisen [#meta-variable]
+
+Destrukturieren Sie weder bei der Standardnachrichtenfunktion, die an den Konstruktor übergeben wird, noch bei den mit `setErrorMessage` registrierten Nachrichtenfunktionen den Parameter. Nehmen Sie das Argument `meta` entgegen und lesen Sie die Eigenschaften aus der Variablen `meta`.
+
+Empfohlen:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Zu vermeiden ist die Form, bei der der Parameter destrukturiert wird, um Eigenschaften von `meta` direkt auszulesen.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+Durch das Übergeben der Variablen `meta` wird deutlich, dass die Nachrichtenfunktion genau ein Metadaten-Argument empfängt, was der Signatur von `MessageFactory<TMeta>` entspricht, und aus dem Funktionskörper lässt sich leichter nachvollziehen, von welchen Metadaten sie abhängt.
 
 :::tip
 Die Spezifikation des Basisklassen-Konstruktors finden Sie in der [API-Referenz](/api#constructor), den Ablauf von der Definition bis zum Wechsel in der [Verwendung](/usage).

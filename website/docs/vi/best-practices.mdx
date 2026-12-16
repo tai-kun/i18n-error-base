@@ -1,6 +1,6 @@
 ---
 title: Thực hành tốt nhất
-description: Ba nguyên tắc để thiết kế error class công khai.
+description: Năm nguyên tắc để thiết kế error class công khai.
 ---
 
 ## Không nhận thông báo qua đối số constructor [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ Tránh viết trực tiếp type inline ẩn danh trên class hoặc constructor
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ Tránh constructor nhận metadata và `ErrorOptions` làm các đối số vị
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 Với lỗi không có metadata, `(options?: ErrorOptions)` chỉ có một đối số nên được chấp nhận.
+
+## Đặt `prototype.name` thành tên class [#set-prototype-name]
+
+`Error` của JavaScript không tự động đặt tên class kế thừa làm `name`. Trong concrete error class công khai, hãy đặt `this.prototype.name` thành tên class trong khối `static` để `error.name`, `toString()`, stack trace và log có thể nhận diện loại lỗi.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+Đặt `name` trên prototype trong khối `static` áp dụng cho mọi instance của class đó mà không cần gán trong constructor mỗi lần. Hãy đặt tên riêng cho từng concrete class.
+
+## Tham chiếu qua biến `meta` trong hàm thông báo [#meta-variable]
+
+Trong cả hàm thông báo mặc định truyền vào constructor và các hàm thông báo đăng ký bằng `setErrorMessage`, không destructure tham số. Hãy nhận đối số `meta` và đọc thuộc tính từ biến `meta`.
+
+Khuyến nghị:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Tránh destructure tham số để đọc trực tiếp thuộc tính của `meta`.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+Truyền biến `meta` làm rõ rằng hàm thông báo nhận một đối số metadata duy nhất, khớp với chữ ký của `MessageFactory<TMeta>`, đồng thời giúp dễ thấy từ thân hàm rằng nó phụ thuộc vào metadata nào.
 
 :::tip
 Xem [Tham chiếu API](/api#constructor) cho đặc tả constructor của lớp cơ sở và [Cách dùng](/usage) cho quy trình từ định nghĩa đến chuyển ngôn ngữ.

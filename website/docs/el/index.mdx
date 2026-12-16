@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     Από τον ορισμό έως την εναλλαγή, το πρόθεμα και την εναλλακτική.
   </Card>
   <Card title="Βέλτιστες πρακτικές" href="/best-practices" icon="shield-check">
-    Τρεις οδηγίες για τον σχεδιασμό δημόσιων κλάσεων σφάλματος.
+    Πέντε οδηγίες για τον σχεδιασμό δημόσιων κλάσεων σφάλματος.
   </Card>
   <Card title="Αναφορά API" href="/api" icon="code">
     Προδιαγραφές για τα `I18nErrorBase` και `setErrorMessage`.

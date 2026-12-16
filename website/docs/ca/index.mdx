@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     De la definició al canvi d'idioma, el prefix i la reserva.
   </Card>
   <Card title="Bones pràctiques" href="/best-practices" icon="shield-check">
-    Tres directrius per dissenyar classes d'error públiques.
+    Cinc directrius per dissenyar classes d'error públiques.
   </Card>
   <Card title="Referència de l'API" href="/api" icon="code">
     L'especificació de `I18nErrorBase` i `setErrorMessage`.

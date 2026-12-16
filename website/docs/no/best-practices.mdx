@@ -1,6 +1,6 @@
 ---
 title: Beste praksis
-description: Tre retningslinjer for å utforme offentlige feilklasser.
+description: Fem retningslinjer for å utforme offentlige feilklasser.
 ---
 
 ## Ikke ta meldingen som konstruktørargument [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ Unngå å skrive en anonym inline-type direkte på klassen eller konstruktøren.
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ Unngå en konstruktør som tar metadata og `ErrorOptions` som separate posisjons
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 For en feil uten metadata er `(options?: ErrorOptions)` ett argument og er derfor tillatt.
+
+## Angi `prototype.name` til klassenavnet [#set-prototype-name]
+
+JavaScripts `Error` setter ikke automatisk navnet til en avledet klasse som `name`. I en offentlig konkret feilklasse angi `this.prototype.name` til klassenavnet i en `static`-blokk, slik at `error.name`, `toString()`, stakkspor og logger kan identifisere feiltypen.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+Å sette `name` på prototypen i en `static`-blokk gjelder for alle instanser av den klassen uten å tilordne det i konstruktøren hver gang. Angi hver konkret klasses eget navn.
+
+## Referer til variabelen `meta` i meldingsfunksjoner [#meta-variable]
+
+For både standardmeldingsfunksjonen som sendes til konstruktøren og meldingsfunksjonene som registreres med `setErrorMessage`, skal du ikke destrukturere parameteren. Godta argumentet `meta` og les egenskaper fra variabelen `meta` i stedet.
+
+Anbefalt form:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Unngå å destrukturere parameteren og hente ut egenskaper fra `meta` direkte.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+Ved å bruke variabelen `meta` blir det tydelig at meldingsfunksjonen mottar ett metadataargument, noe som samsvarer med signaturen til `MessageFactory<TMeta>`, og det gjør det lettere å se fra funksjonsteksten hvilke metadata funksjonen er avhengig av.
 
 :::tip
 Se [API-referansen](/api#constructor) for spesifikasjonen av konstruktøren til basisklassen og [Bruk](/usage) for flyten fra definisjon til språkbytte.

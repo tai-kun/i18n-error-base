@@ -1,6 +1,6 @@
 ---
 title: Osvedčené postupy
-description: Tri zásady pre návrh verejných chybových tried.
+description: Päť zásad pre návrh verejných chybových tried.
 ---
 
 ## Neprijímať správu ako argument konštruktora [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ Vyhýbajte sa zapísaniu anonymného inline typu priamo na triede alebo konštru
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ Vyhýbajte sa konštruktoru, ktorý prijíma metadáta a `ErrorOptions` ako samo
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 Pre chybu bez metadát je `(options?: ErrorOptions)` jeden argument, a preto je povolený.
+
+## Nastaviť `prototype.name` na názov triedy [#set-prototype-name]
+
+JavaScript `Error` automaticky nenastavuje názov odvodenej triedy ako `name`. Vo verejnej konkrétnej chybovej triede nastavte `this.prototype.name` na názov triedy v bloku `static`, aby `error.name`, `toString()`, stopa zásobníka a logy rozpoznali typ chyby.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+Nastavenie `name` na prototype v bloku `static` platí pre každú inštanciu triedy bez toho, aby ste ho museli priraďovať v konštruktore zakaždým. Nastavte vlastný názov pre každú konkrétnu triedu.
+
+## V funkciách správ odkazovať cez premennú `meta` [#meta-variable]
+
+V predvolenej funkcii správy odovzdávanej konštruktoru aj vo funkciách správ registrovaných cez `setErrorMessage` nedeštrukturujte parameter; prijmite argument `meta` a vlastnosti čítajte cez premennú `meta`.
+
+Odporúčané:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+Vyhýbajte sa deštrukturovaniu parametra a priamemu čítaniu vlastností `meta`.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+Použitie premennej `meta` jasne ukazuje, že funkcia správy prijíma jediný argument s metadátami, čo zodpovedá signatúre `MessageFactory<TMeta>`, a uľahčuje sledovanie, od ktorých metadát závisí telo funkcie.
 
 :::tip
 Špecifikáciu konštruktora základnej triedy nájdete v [referenčnej príručke API](/api#constructor) a postup od definície po prepínanie v časti [Použitie](/usage).

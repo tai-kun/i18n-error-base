@@ -1,6 +1,6 @@
 ---
 title: แนวปฏิบัติที่ดีที่สุด
-description: แนวทาง 3 ข้อสำหรับการออกแบบคลาสข้อผิดพลาดสาธารณะ
+description: แนวทาง 5 ข้อสำหรับการออกแบบคลาสข้อผิดพลาดสาธารณะ
 ---
 
 ## อย่ารับข้อความเป็นอาร์กิวเมนต์คอนสตรักเตอร์ [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ destructure metadata แล้วส่งส่วนที่เหลือ�
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 สำหรับข้อผิดพลาดที่ไม่มี metadata `(options?: ErrorOptions)` มีอาร์กิวเมนต์เดียวจึงยอมรับได้
+
+## ตั้งค่า `prototype.name` เป็นชื่อคลาส [#set-prototype-name]
+
+`Error` ของ JavaScript ไม่ได้ตั้งชื่อคลาสที่สืบทอดโดยอัตโนมัติเป็น `name` ในคลาสข้อผิดพลาดคอนกรีตสาธารณะ ให้ตั้งค่า `this.prototype.name` เป็นชื่อคลาสในบล็อก `static` เพื่อให้ `error.name`, `toString()`, stack trace และบันทึกระบุชนิดของข้อผิดพลาดได้
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+การตั้งค่า `name` บน prototype ในบล็อก `static` ใช้กับทุกอินสแตนซ์ของคลาสนั้นโดยไม่ต้องกำหนดค่าในคอนสตรักเตอร์ทุกครั้ง ให้ตั้งชื่อของแต่ละคลาสคอนกรีตเอง
+
+## อ้างอิงผ่านตัวแปร `meta` ในฟังก์ชันข้อความ [#meta-variable]
+
+ในฟังก์ชันข้อความเริ่มต้นที่ส่งให้คอนสตรักเตอร์และฟังก์ชันข้อความที่ลงทะเบียนผ่าน `setErrorMessage` อย่า destructure พารามิเตอร์ ให้รับอาร์กิวเมนต์ `meta` และอ่านพร็อพเพอร์ตีจากตัวแปร `meta` แทน
+
+แนะนำ:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+หลีกเลี่ยงการ destructure พารามิเตอร์เพื่ออ่านพร็อพเพอร์ตีของ `meta` โดยตรง
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+การใช้ตัวแปร `meta` ทำให้ชัดเจนว่าฟังก์ชันข้อความรับอาร์กิวเมนต์ metadata หนึ่งตัว ซึ่งสอดคล้องกับซิกเนเจอร์ของ `MessageFactory<TMeta>` และทำให้มองจากเนื้อหาฟังก์ชันได้ง่ายขึ้นว่าข้อมูล metadata ใดที่ฟังก์ชันพึ่งพา
 
 :::tip
 ดู[ข้อมูลอ้างอิง API](/api#constructor)สำหรับข้อกำหนดคอนสตรักเตอร์ของคลาสพื้นฐาน และดู[การใช้งาน](/usage)สำหรับขั้นตอนตั้งแต่นิยามจนถึงการสลับภาษา

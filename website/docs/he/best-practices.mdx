@@ -1,6 +1,6 @@
 ---
 title: שיטות עבודה מומלצות
-description: שלושה עקרונות לתכנון מחלקות שגיאה ציבוריות.
+description: חמישה עקרונות לתכנון מחלקות שגיאה ציבוריות.
 ---
 
 ## אל תקבלו את ההודעה כארגומנט בקונסטרקטור [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 עבור שגיאה ללא מטא-נתונים, `(options?: ErrorOptions)` הוא ארגומנט אחד ולכן מותר.
+
+## הגדירו את `prototype.name` לשם המחלקה [#set-prototype-name]
+
+ה-`Error` של JavaScript אינו מגדיר אוטומטית את שם המחלקה הנגזרת ב-`name`. במחלקת שגיאה קונקרטית ציבורית, הגדירו את `this.prototype.name` לשם המחלקה בתוך בלוק `static` כדי ש-`error.name`, `toString()`, מחסנית הקריאות (stack traces) והלוגים יוכלו לזהות את סוג השגיאה.
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+הגדרת `name` על האבטיפוס בתוך בלוק `static` חלה על כל מופע של אותה מחלקה, בלי להקצות אותו בכל פעם בקונסטרקטור. הגדירו את שמו של כל מחלקה קונקרטית.
+
+## הפנו אל המשתנה `meta` בפונקציות הודעה [#meta-variable]
+
+בפונקציית הודעת ברירת המחדל שמועברת לקונסטרקטור ובפונקציות ההודעה שנרשמות ב-`setErrorMessage`, אל תפרקו את הארגומנט; קבלו את הארגומנט `meta` והתייחסו למאפיינים מתוך המשתנה `meta`.
+
+מומלץ:
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+הצורה שיש להימנע ממנה היא פירוק הארגומנט כדי לחלץ ישירות מאפיינים של `meta`.
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+העברת המשתנה `meta` מבהירה שהפונקציה מקבלת ארגומנט מטא-נתונים אחד, בהתאמה לחתימת `MessageFactory<TMeta>`, ומקלה על מעקב אחרי אילו מטא-נתונים הפונקציה תלויה בהם מתוך הגוף.
 
 :::tip
 למפרט הקונסטרקטור של מחלקת הבסיס ראו [ייחוס API](/api#constructor), ולזרימה מההגדרה עד ההחלפה ראו [שימוש](/usage).

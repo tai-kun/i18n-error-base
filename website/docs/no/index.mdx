@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     Fra definisjon til språkbytte, prefiks og fallback.
   </Card>
   <Card title="Beste praksis" href="/best-practices" icon="shield-check">
-    Tre retningslinjer for å utforme offentlige feilklasser.
+    Fem retningslinjer for å utforme offentlige feilklasser.
   </Card>
   <Card title="API-referanse" href="/api" icon="code">
     Spesifikasjoner for `I18nErrorBase` og `setErrorMessage`.

@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     Од дефинисања до промене, префикса и резерве.
   </Card>
   <Card title="Најбоље праксе" href="/best-practices" icon="shield-check">
-    Три смернице за пројектовање јавних класа грешака.
+    Пет смерница за пројектовање јавних класа грешака.
   </Card>
   <Card title="АПИ референца" href="/api" icon="code">
     Спецификације за `I18nErrorBase` и `setErrorMessage`.

@@ -1,6 +1,6 @@
 ---
 title: 最佳實務
-description: 設計公開錯誤類別時的三項方針。
+description: 設計公開錯誤類別時的五項方針。
 ---
 
 ## 不要以建構函式參數接收訊息 [#no-message-argument]
@@ -18,7 +18,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -50,7 +50,7 @@ export type ExampleErrorMeta = {
 
 export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 
@@ -62,7 +62,7 @@ setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
 ```ts
 class ExampleError extends I18nErrorBase<{ id: string }> {
   public constructor(meta: { id: string }) {
-    super(meta, ({ id }) => `Example failed: ${id}`);
+    super(meta, (meta) => `Example failed: ${meta.id}`);
   }
 }
 ```
@@ -109,12 +109,66 @@ export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
 ```ts
 class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
   public constructor(meta: ExampleErrorMeta, options?: ErrorOptions) {
-    super(meta, ({ id }) => `Example failed: ${id}`, options);
+    super(meta, (meta) => `Example failed: ${meta.id}`, options);
   }
 }
 ```
 
 沒有中繼資料的錯誤之 `(options?: ErrorOptions)` 只有一個參數，因此允許。
+
+## 將 `prototype.name` 設為類別名稱 [#set-prototype-name]
+
+JavaScript 的 `Error` 不會自動將衍生類別名稱設定為 `name`。在公開的具體錯誤類別中，請於 `static` 區塊將 `this.prototype.name` 設為類別名稱，以便透過 `error.name`、`toString()`、堆疊追蹤與記錄識別錯誤的種類。
+
+```ts
+import { I18nErrorBase } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  static {
+    this.prototype.name = "ExampleError";
+  }
+
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+```
+
+在 `static` 區塊中設定於原型上，會對該類別的所有執行個體生效，無需在建構函式中每次賦值。請在各具體類別中設定其自身的類別名稱。
+
+## 在訊息函式中透過 `meta` 變數參照 [#meta-variable]
+
+在建構函式傳入的預設訊息函式與以 `setErrorMessage` 註冊的訊息函式中，請勿解構參數，而是接收 `meta` 參數並從 `meta` 變數參照屬性。
+
+建議：
+
+```ts
+import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
+
+export type ExampleErrorMeta = {
+  readonly id: string;
+};
+
+export class ExampleError extends I18nErrorBase<ExampleErrorMeta> {
+  public constructor(meta: ExampleErrorMeta) {
+    super(meta, (meta) => `Example failed: ${meta.id}`);
+  }
+}
+
+setErrorMessage(ExampleError, (meta) => `エラー: ${meta.id}`, "ja");
+```
+
+不應採用的形式是解構參數並直接取出 `meta` 的屬性。
+
+```ts
+setErrorMessage(ExampleError, ({ id }) => `エラー: ${id}`, "ja");
+```
+
+透過 `meta` 變數，可明確顯示訊息函式接收的參數只有一個 `meta`，與 `MessageFactory<TMeta>` 的簽章一致。此外，也更容易從本體追蹤依賴哪些中繼資料。
 
 :::tip
 基底類別建構函式的規格請參見 [API 參考](/api#constructor)，從定義到切換的流程請參見[使用方式](/usage)。

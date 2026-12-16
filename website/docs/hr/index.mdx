@@ -11,8 +11,8 @@ import { I18nErrorBase, setErrorMessage } from "i18n-error-base";
 
 class NotFoundError extends I18nErrorBase<{ resource: string }> {}
 
-setErrorMessage(NotFoundError, ({ resource }) => `リソースが見つかりません: ${resource}`, "ja");
-setErrorMessage(NotFoundError, ({ resource }) => `Resource not found: ${resource}`, "en");
+setErrorMessage(NotFoundError, (meta) => `リソースが見つかりません: ${meta.resource}`, "ja");
+setErrorMessage(NotFoundError, (meta) => `Resource not found: ${meta.resource}`, "en");
 
 const error = new NotFoundError({ resource: "user" }, "fallback message");
 
@@ -44,7 +44,7 @@ console.log(error.message); // Resource not found: user
     Od definicije do prebacivanja, prefiksa i zamjene.
   </Card>
   <Card title="Najbolje prakse" href="/best-practices" icon="shield-check">
-    Tri smjernice za dizajn javnih klasa pogrešaka.
+    Pet smjernica za dizajn javnih klasa pogrešaka.
   </Card>
   <Card title="API referenca" href="/api" icon="code">
     Specifikacije za `I18nErrorBase` i `setErrorMessage`.
