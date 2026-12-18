@@ -1,5 +1,17 @@
 # Changelog
 
+## i18n-error-base@0.1.1
+
+### バグ修正
+
+- エラークラスとメッセージ登録の実行時堅牢性を向上 ([7f15db0](https://github.com/tai-kun/i18n-error-base/commit/7f15db0490cbf6709704553e860a97705d4e05d0))
+
+### その他
+
+- 開発環境を最新の ts-template に刷新 (#3) ([6bb39ed](https://github.com/tai-kun/i18n-error-base/commit/6bb39eda1de7a682fa3cd8c8e070151a4109da19))
+
+**Full Changelog**: https://github.com/tai-kun/i18n-error-base/compare/i18n-error-base@0.1.0...i18n-error-base@0.1.1
+
 ## i18n-error-base@0.1.0
 
 ### 新機能
