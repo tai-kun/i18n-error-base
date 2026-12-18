@@ -16,6 +16,11 @@ const enFunc = (): string => "Error";
 const firstFunc = (): string => "first";
 const secondFunc = (): string => "second";
 
+function makeInvalid<T>(value: unknown): T {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 実行時の不正な引数を検証するため意図的に型を偽装します。
+  return value as T;
+}
+
 test("特定の言語でメッセージ作成関数を登録したとき、登録した関数が正しく保持される", ({
   expect,
 }) => {
@@ -156,4 +161,73 @@ test("I18nErrorBase を継承していないクラスは登録できない", ({ 
     // @ts-expect-error I18nErrorBase を継承していないクラスは型エラーになる
     setErrorMessage(NotSubclass, "message", "en");
   }).not.toThrow();
+  expect(globalThis.i18n_error_base__message_map?.get(NotSubclass)).toBeUndefined();
+});
+
+test("不正な reference や message や lang を渡しても例外を投げない", ({ expect }) => {
+  // 準備
+  const invalidReference = makeInvalid<never>(null);
+  const invalidMessage = makeInvalid<never>(null);
+  const invalidLang = makeInvalid<never>(123);
+
+  // 実行・検証
+  expect(() => setErrorMessage(invalidReference, "message", "en")).not.toThrow();
+  expect(() => setErrorMessage(TestError, invalidMessage, "en")).not.toThrow();
+  expect(() => setErrorMessage(TestError, "message", invalidLang)).not.toThrow();
+});
+
+test("反復できない lang や反復中に例外を投げる lang を渡しても例外を投げない", ({ expect }) => {
+  // 準備
+  const nonIterableLang = makeInvalid<never>({ length: 1 });
+  const throwingLang = makeInvalid<never>({
+    [Symbol.iterator]: () => ({
+      next: () => {
+        throw new Error("iterator failed");
+      },
+    }),
+  });
+
+  // 実行・検証
+  expect(() => setErrorMessage(TestError, "message", nonIterableLang)).not.toThrow();
+  expect(() => setErrorMessage(TestError, "message", throwingLang)).not.toThrow();
+});
+
+test("lang の反復で文字列以外の値は無視される", ({ expect }) => {
+  // 準備
+  const langs = makeInvalid<never>([null, "ja", 1]);
+  setErrorMessage(TestError, "registered", langs);
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "fallback",
+  );
+
+  // 実行
+  setGlobalConfig({ lang: "ja" });
+  const message = error.message;
+
+  // 検証
+  expect(message).toBe("registered");
+});
+
+test("グローバルなメッセージマップが不正な値でも例外を投げずに復旧する", ({ expect }) => {
+  // 準備
+  const invalidMap = makeInvalid<never>({});
+  globalThis.i18n_error_base__message_map = invalidMap;
+
+  // 実行
+  setErrorMessage(TestError, "registered", "en");
+  setGlobalConfig({ lang: "en" });
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "fallback",
+  );
+
+  // 検証
+  expect(error.message).toBe("registered");
 });

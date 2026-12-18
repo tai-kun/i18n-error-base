@@ -19,6 +19,11 @@ function makeOptions(value: unknown): ErrorOptions {
 
 const noCauseFunction = () => undefined;
 
+function makeMessage(value: unknown): string {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 実行時の不正なメッセージを検証するため意図的に型を偽装します。
+  return value as never;
+}
+
 test("インスタンス化したとき、渡したメタデータが保持されている", ({ expect }) => {
   // 準備
   const meta = {
@@ -517,4 +522,217 @@ test("継承された static prefix と空文字の prefix と非文字列の pr
   expect(inherited.message).toBe("[BASE] message");
   expect(empty.message).toBe("message");
   expect(nonString.message).toBe("message");
+});
+
+test("引数を省略してインスタンス化しても例外を投げずメッセージは空文字になる", ({ expect }) => {
+  // 準備
+  class NoArgsError extends I18nErrorBase {}
+
+  // 実行
+  // @ts-expect-error 実行時の不正な引数を検証するため引数なしで呼び出します。
+  const error = new NoArgsError();
+
+  // 検証
+  expect(error.message).toBe("");
+});
+
+test("文字列に変換できないメッセージを渡しても例外を投げず空文字になる", ({ expect }) => {
+  // 準備
+  const invalidMessage: unknown = Object.create(null);
+
+  // 実行
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    makeMessage(invalidMessage),
+  );
+
+  // 検証
+  expect(error.message).toBe("");
+});
+
+test("既定メッセージ関数が例外を投げても message は例外を投げず空文字を返す", ({ expect }) => {
+  // 準備
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    () => {
+      throw new Error("message factory failed");
+    },
+  );
+
+  // 実行
+  const message = error.message;
+
+  // 検証
+  expect(message).toBe("");
+});
+
+test("登録済みメッセージ関数が例外を投げても既定メッセージにフォールバックする", ({ expect }) => {
+  // 準備
+  setErrorMessage(
+    TestError,
+    () => {
+      throw new Error("registered factory failed");
+    },
+    "ja",
+  );
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "fallback",
+  );
+
+  // 実行
+  setGlobalConfig({ lang: "ja" });
+  const message = error.message;
+
+  // 検証
+  expect(message).toBe("fallback");
+});
+
+test("登録済みメッセージ関数が文字列に変換できない値を返しても既定メッセージにフォールバックする", ({
+  expect,
+}) => {
+  // 準備
+  const invalidMessage = {
+    toString: () => {
+      throw new Error("conversion failed");
+    },
+  };
+  setErrorMessage(TestError, () => makeMessage(invalidMessage), "ja");
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "fallback",
+  );
+
+  // 実行
+  setGlobalConfig({ lang: "ja" });
+  const message = error.message;
+
+  // 検証
+  expect(message).toBe("fallback");
+});
+
+test("meta の取得が例外を投げても message は例外を投げず空文字を返す", ({ expect }) => {
+  // 準備
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    (meta) => meta.code,
+  );
+  Object.defineProperty(error, "meta", {
+    get: () => {
+      throw new Error("meta getter failed");
+    },
+    configurable: true,
+  });
+
+  // 実行
+  const message = error.message;
+
+  // 検証
+  expect(message).toBe("");
+});
+
+test("constructor の取得が例外を投げても message は例外を投げない", ({ expect }) => {
+  // 準備
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "fixed",
+  );
+  Object.defineProperty(error, "constructor", {
+    get: () => {
+      throw new Error("constructor getter failed");
+    },
+    configurable: true,
+  });
+
+  // 実行
+  const message = error.message;
+
+  // 検証
+  expect(message).toBe("fixed");
+});
+
+test("prefix の getter が例外を投げても message は例外を投げない", ({ expect }) => {
+  // 準備
+  class ThrowingPrefixError extends I18nErrorBase<{ code: string }> {}
+  Object.defineProperty(ThrowingPrefixError, "prefix", {
+    get: () => {
+      throw new Error("prefix getter failed");
+    },
+    configurable: true,
+  });
+  const error = new ThrowingPrefixError({ code: "ERR" }, "message");
+
+  // 実行
+  const message = error.message;
+
+  // 検証
+  expect(message).toBe("message");
+});
+
+test("message getter をインスタンスでない this で呼び出しても例外を投げない", ({ expect }) => {
+  // 準備
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "message",
+  );
+  const getter = Object.getOwnPropertyDescriptor(error, "message")?.get;
+
+  // 実行・検証
+  expect(getter).toBeDefined();
+  expect(() => {
+    getter?.call(null);
+  }).not.toThrow();
+  expect(() => {
+    getter?.call({});
+  }).not.toThrow();
+});
+
+test("cause の取得が例外を投げるオプションを渡しても例外を投げず cause を定義しない", ({
+  expect,
+}) => {
+  // 準備
+  const options = new Proxy(
+    {},
+    {
+      get: () => {
+        throw new Error("cause getter failed");
+      },
+      has: () => true,
+    },
+  );
+
+  // 実行
+  const error = new TestError(
+    {
+      code: "ERR",
+      value: 0,
+    },
+    "message",
+    makeOptions(options),
+  );
+
+  // 検証
+  expect(error.message).toBe("message");
+  expect("cause" in error).toBe(false);
 });

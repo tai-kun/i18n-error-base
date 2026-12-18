@@ -44,22 +44,171 @@ export type I18nErrorBaseParams<TMeta extends ErrorMeta | undefined = ErrorMeta 
         ]
     : [meta: TMeta, message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined];
 
-function getPrefix(ctor: unknown): string | undefined {
-  if (typeof ctor === "function" && "prefix" in ctor) {
-    const prefix = ctor.prefix;
-    if (typeof prefix === "string") {
-      return prefix;
-    }
-  }
+type MessageFactoryResult = {
+  readonly ok: boolean;
+  readonly value: unknown;
+};
 
-  return undefined;
+function isObjectLike(value: unknown): value is object {
+  return (typeof value === "object" && value !== null) || typeof value === "function";
 }
 
-function hasCause(options: unknown): options is { readonly cause: unknown } {
-  return (
-    ((typeof options === "object" && options !== null) || typeof options === "function") &&
-    "cause" in options
-  );
+function getPrefix(ctor: unknown): string | undefined {
+  if (typeof ctor !== "function") {
+    return undefined;
+  }
+
+  try {
+    if (!("prefix" in ctor)) {
+      return undefined;
+    }
+
+    const prefix = ctor.prefix;
+    return typeof prefix === "string" ? prefix : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isOptionsWithCause(options: unknown): options is { readonly cause: unknown } {
+  if (!isObjectLike(options)) {
+    return false;
+  }
+
+  try {
+    return "cause" in options;
+  } catch {
+    return false;
+  }
+}
+
+function defineCause(target: object, options: unknown): void {
+  if (!isOptionsWithCause(options)) {
+    return;
+  }
+
+  try {
+    Object.defineProperty(target, "cause", {
+      value: options.cause,
+      writable: true,
+      enumerable: false,
+      configurable: true,
+    });
+  } catch {
+    return;
+  }
+}
+
+function defineDataProperty(target: object, key: string, value: unknown): void {
+  try {
+    Object.defineProperty(target, key, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+  } catch {
+    return;
+  }
+}
+
+function defineMessageGetter(target: object, get: () => string): void {
+  try {
+    Object.defineProperty(target, "message", {
+      get,
+      enumerable: true,
+    });
+  } catch {
+    return;
+  }
+}
+
+function getLang(): string {
+  try {
+    const config: unknown = getGlobalConfig();
+    if (isObjectLike(config) && "lang" in config) {
+      const lang = config.lang;
+      if (typeof lang === "string") {
+        return lang;
+      }
+    }
+
+    return "en";
+  } catch {
+    return "en";
+  }
+}
+
+interface MessageStringResult {
+  readonly ok: boolean;
+  readonly value: string;
+}
+
+function tryToMessageString(value: unknown): MessageStringResult {
+  switch (typeof value) {
+    case "string":
+      return {
+        ok: true,
+        value,
+      };
+
+    case "undefined":
+      return {
+        ok: true,
+        value: "",
+      };
+
+    default:
+      try {
+        return {
+          ok: true,
+          value: String(value),
+        };
+      } catch {
+        return {
+          ok: false,
+          value: "",
+        };
+      }
+  }
+}
+
+function toMessageString(value: unknown): string {
+  return tryToMessageString(value).value;
+}
+
+function isCallable(value: unknown): value is (meta: unknown) => string {
+  return typeof value === "function";
+}
+
+function invokeFactory(factory: unknown, meta: unknown): MessageFactoryResult {
+  if (!isCallable(factory)) {
+    return {
+      ok: false,
+      value: undefined,
+    };
+  }
+
+  try {
+    return {
+      ok: true,
+      value: factory(meta),
+    };
+  } catch {
+    return {
+      ok: false,
+      value: undefined,
+    };
+  }
+}
+
+function resolveDefaultMessage(message: unknown, meta: unknown): string {
+  if (!isCallable(message)) {
+    return toMessageString(message);
+  }
+
+  const result = invokeFactory(message, meta);
+  return result.ok ? toMessageString(result.value) : "";
 }
 
 /**
@@ -83,7 +232,7 @@ export default class I18nErrorBase<
   /**
    * [API Reference](https://tai-kun.github.io/i18n-error-base/api/#instance-props)
    */
-  public meta: TMeta;
+  public meta!: TMeta;
 
   /**
    * @internal
@@ -94,43 +243,59 @@ export default class I18nErrorBase<
    * [API Reference](https://tai-kun.github.io/i18n-error-base/api/#constructor)
    */
   public constructor(...params: I18nErrorBaseParams<TMeta>) {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 条件型タプル I18nErrorBaseParams<TMeta> は未解決の型パラメーターに対して自動絞り込みできないため明示します。
-    const [meta, message, options] = (
-      typeof params[0] === "string" || typeof params[0] === "function"
-        ? [undefined, ...params]
-        : params
-    ) as [meta: TMeta, message: string | MessageFactory<TMeta>, options?: ErrorOptions | undefined];
+    const paramList: readonly unknown[] = params;
+    const [first, second, third] = paramList;
+    const hasOmittedMeta = typeof first === "string" || typeof first === "function";
+    const meta: unknown = hasOmittedMeta ? undefined : first;
+    const message: unknown = hasOmittedMeta ? first : second;
+    const options: unknown = hasOmittedMeta ? second : third;
 
     super("");
 
-    // ES2020 ターゲットでは Error の第 2 引数に依存せず、仕様どおり非列挙の cause プロパティーを定義します。
-    if (hasCause(options)) {
-      Object.defineProperty(this, "cause", {
-        value: options.cause,
-        writable: true,
-        enumerable: false,
-        configurable: true,
-      });
-    }
+    const ErrorConstructor = new.target;
 
-    this.meta = meta;
+    defineCause(this, options);
+    defineDataProperty(this, "meta", meta);
+    defineMessageGetter(this, () => {
+      const lang = getLang();
+      let factory: unknown;
 
-    Object.defineProperty(this, "message", {
-      get: () => {
-        const { lang = "en" } = getGlobalConfig();
-        const factory = getMessageMap().get(this.constructor)?.get(lang);
-        const resolvedMessage =
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 同一コンストラクターに紐づく登録済みファクトリーは TMeta を受け取ります。
-          factory?.(this.meta as never) ??
-          (typeof message === "function" ? message(this.meta) : message);
+      try {
+        const store = getMessageMap().get(ErrorConstructor);
+        if (store !== undefined) {
+          factory = store.get(lang);
+        }
+      } catch {
+        factory = undefined;
+      }
 
-        const prefix = getPrefix(this.constructor);
+      let currentMeta: unknown;
+      try {
+        currentMeta = this.meta;
+      } catch {
+        currentMeta = undefined;
+      }
 
-        return prefix !== undefined && prefix !== ""
-          ? `${prefix}${String(resolvedMessage)}`
-          : String(resolvedMessage);
-      },
-      enumerable: true,
+      let resolvedMessage: string;
+      if (factory !== undefined) {
+        const result = invokeFactory(factory, currentMeta);
+        if (result.ok && result.value !== null && result.value !== undefined) {
+          const stringResult = tryToMessageString(result.value);
+          resolvedMessage = stringResult.ok
+            ? stringResult.value
+            : resolveDefaultMessage(message, currentMeta);
+        } else {
+          resolvedMessage = resolveDefaultMessage(message, currentMeta);
+        }
+      } else {
+        resolvedMessage = resolveDefaultMessage(message, currentMeta);
+      }
+
+      const prefix = getPrefix(ErrorConstructor);
+
+      return prefix !== undefined && prefix !== ""
+        ? `${prefix}${resolvedMessage}`
+        : resolvedMessage;
     });
   }
 }
