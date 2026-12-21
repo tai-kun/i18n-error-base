@@ -237,6 +237,7 @@ export default class I18nErrorBase<
   /**
    * @internal
    */
+  // oxlint-disable-next-line no-unused-private-class-members -- 公称型ブランド用フィールドのため参照不要です。
   declare private readonly _i18nErrorBaseBrand: never;
 
   /**
