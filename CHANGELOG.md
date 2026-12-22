@@ -1,5 +1,18 @@
 # Changelog
 
+## i18n-error-base@1.0.0
+
+### バグ修正
+
+- **deps:** 依存関係を修正 ([4ad4400](https://github.com/tai-kun/i18n-error-base/commit/4ad4400dbd0d6fd2efdbb4423b515f945a98bbe4))
+
+### その他
+
+- oxlint 抑制コメントの説明を削除 ([1c7138c](https://github.com/tai-kun/i18n-error-base/commit/1c7138c35a3833949ac7a218f78ff07c98fa45da))
+- 依存関係とツール・スキルを更新 (#4) ([1558307](https://github.com/tai-kun/i18n-error-base/commit/15583073ca93dd7a0a38bcc407703b025f302bcd))
+
+**Full Changelog**: https://github.com/tai-kun/i18n-error-base/compare/i18n-error-base@0.1.1...i18n-error-base@1.0.0
+
 ## i18n-error-base@0.1.1
 
 ### バグ修正

@@ -1,6 +1,6 @@
 {
   "name": "i18n-error-base",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "`i18n-error-base` is a base error class that integrates with Valibot's global language settings, allowing error messages to be dynamically switched based on the locale.",
   "homepage": "https://tai-kun.github.io/i18n-error-base/",
   "license": "MIT",
