@@ -736,3 +736,143 @@ test("cause の取得が例外を投げるオプションを渡しても例外�
   expect(error.message).toBe("message");
   expect("cause" in error).toBe(false);
 });
+
+function makeInvalidValue<T>(value: unknown): T {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 実行時の不正な戻り値やマップ値を検証します。
+  return value as T;
+}
+
+test("meta を省略した 2 引数形式で options.cause を渡すと cause が設定される", ({ expect }) => {
+  // 準備
+  class NoMetaError extends I18nErrorBase<undefined> {}
+  const cause = new Error("root cause");
+
+  // 実行
+  const error = new NoMetaError("fallback", { cause });
+
+  // 検証
+  expect(error.meta).toBeUndefined();
+  expect(Object.getOwnPropertyDescriptor(error, "cause")?.value).toBe(cause);
+  expect(error.message).toBe("fallback");
+});
+
+test("cause と meta のプロパティ記述子が仕様通りに定義される", ({ expect }) => {
+  // 準備
+  const cause = new Error("root cause");
+  const meta = {
+    code: "ERR",
+    value: 1,
+  };
+
+  // 実行
+  const error = new TestError(meta, "message", { cause });
+
+  // 検証
+  expect(Object.getOwnPropertyDescriptor(error, "cause")).toEqual({
+    value: cause,
+    writable: true,
+    enumerable: false,
+    configurable: true,
+  });
+  expect(Object.getOwnPropertyDescriptor(error, "meta")).toEqual({
+    value: meta,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+});
+
+test("options が null・プリミティブ・has が例外を投げる Proxy・cause 付き関数の場合を適切に扱う", ({
+  expect,
+}) => {
+  // 準備
+  const fnOptions = Object.assign(() => {}, { cause: "fn-cause" });
+  const throwingHasOptions = new Proxy(
+    {},
+    {
+      has: () => {
+        throw new Error("has failed");
+      },
+    },
+  );
+
+  // 実行
+  const fromNull = new TestError(
+    {
+      code: "A",
+      value: 1,
+    },
+    "m",
+    makeOptions(null),
+  );
+  const fromPrimitive = new TestError(
+    {
+      code: "A",
+      value: 1,
+    },
+    "m",
+    makeOptions(123),
+  );
+  const fromThrowingHas = new TestError(
+    {
+      code: "A",
+      value: 1,
+    },
+    "m",
+    makeOptions(throwingHasOptions),
+  );
+  const fromFn = new TestError(
+    {
+      code: "A",
+      value: 1,
+    },
+    "m",
+    makeOptions(fnOptions),
+  );
+
+  // 検証
+  expect("cause" in fromNull).toBe(false);
+  expect("cause" in fromPrimitive).toBe(false);
+  expect("cause" in fromThrowingHas).toBe(false);
+  expect(Object.getOwnPropertyDescriptor(fromFn, "cause")?.value).toBe("fn-cause");
+});
+
+test("登録メッセージ関数が null・undefined・非文字列を返したときのフォールバックと文字列化", ({
+  expect,
+}) => {
+  // 準備
+  class NullMsgError extends I18nErrorBase<undefined> {}
+  class UndefinedMsgError extends I18nErrorBase<undefined> {}
+  class NumberMsgError extends I18nErrorBase<undefined> {}
+  class NonCallableEntryError extends I18nErrorBase<undefined> {}
+
+  setErrorMessage(
+    NullMsgError,
+    makeInvalidValue<() => string>(() => null),
+    "ja",
+  );
+  setErrorMessage(
+    UndefinedMsgError,
+    makeInvalidValue<() => string>(() => undefined),
+    "ja",
+  );
+  setErrorMessage(
+    NumberMsgError,
+    makeInvalidValue<() => string>(() => 404),
+    "ja",
+  );
+  const map = globalThis.i18n_error_base__message_map;
+  map?.set(
+    NonCallableEntryError,
+    new Map([["ja", makeInvalidValue<(meta: never) => string>(123)]]),
+  );
+
+  // 実行
+  setGlobalConfig({ lang: "ja" });
+
+  // 検証
+  expect(new NullMsgError("fallback-null").message).toBe("fallback-null");
+  expect(new UndefinedMsgError("fallback-undef").message).toBe("fallback-undef");
+  expect(new NumberMsgError("fallback-num").message).toBe("404");
+  expect(new NonCallableEntryError("fallback-noncallable").message).toBe("fallback-noncallable");
+});
