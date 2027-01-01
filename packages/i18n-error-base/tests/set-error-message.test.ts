@@ -231,3 +231,180 @@ test("グローバルなメッセージマップが不正な値でも例外を�
   // 検証
   expect(error.message).toBe("registered");
 });
+
+function noop(): void {}
+const arrowFn = (): void => {};
+function DirectProtoError(): void {}
+DirectProtoError.prototype = I18nErrorBase.prototype;
+function NullProtoFn(): void {}
+NullProtoFn.prototype = null;
+function PrimitiveProtoFn(): void {}
+PrimitiveProtoFn.prototype = 123;
+const fnProto = (): void => {};
+Object.setPrototypeOf(fnProto, I18nErrorBase.prototype);
+function FnProtoCtor(): void {}
+FnProtoCtor.prototype = fnProto;
+
+test("I18nErrorBase 自体や I18nErrorBase.prototype を直接持つコンストラクターにも登録できる", ({
+  expect,
+}) => {
+  // 実行
+  setErrorMessage(I18nErrorBase, "base message", "ja");
+  setErrorMessage(makeInvalid<never>(DirectProtoError), "direct proto", "ja");
+
+  // 検証
+  expect(globalThis.i18n_error_base__message_map?.get(I18nErrorBase)?.get("ja")).toBeTypeOf(
+    "function",
+  );
+  expect(globalThis.i18n_error_base__message_map?.get(DirectProtoError)?.get("ja")).toBeTypeOf(
+    "function",
+  );
+});
+
+test("prototype を持たない関数・不正な prototype・取得時に例外を投げる reference は登録しない", ({
+  expect,
+}) => {
+  // 準備
+  const throwingCtor = new Proxy(noop, {
+    has: () => {
+      throw new Error("has failed");
+    },
+  });
+
+  // 実行
+  setErrorMessage(makeInvalid<never>(null), "msg", "ja");
+  setErrorMessage(makeInvalid<never>(arrowFn), "msg", "ja");
+  setErrorMessage(makeInvalid<never>(NullProtoFn), "msg", "ja");
+  setErrorMessage(makeInvalid<never>(PrimitiveProtoFn), "msg", "ja");
+  setErrorMessage(makeInvalid<never>(throwingCtor), "msg", "ja");
+
+  // 検証
+  expect(globalThis.i18n_error_base__message_map).toBeUndefined();
+});
+
+test("prototype が I18nErrorBase.prototype を継承する関数オブジェクトなら登録できる", ({
+  expect,
+}) => {
+  // 実行
+  setErrorMessage(makeInvalid<never>(FnProtoCtor), "fn proto", "ja");
+
+  // 検証
+  expect(globalThis.i18n_error_base__message_map?.get(FnProtoCtor)?.get("ja")).toBeTypeOf(
+    "function",
+  );
+});
+
+test("反復可能な関数オブジェクトを lang として受け付ける", ({ expect }) => {
+  // 準備
+  const iterableFn = Object.assign(() => {}, {
+    *[Symbol.iterator]() {
+      yield "ja";
+    },
+  });
+
+  // 実行
+  setErrorMessage(TestError, "from fn", iterableFn);
+
+  // 検証
+  expect(globalThis.i18n_error_base__message_map?.get(TestError)?.get("ja")).toBeTypeOf("function");
+});
+
+test("不正な lang や反復途中で例外を投げる lang ではマップを作成せず登録もしない", ({ expect }) => {
+  // 準備
+  const nonFunctionIterator = { [Symbol.iterator]: 123 };
+  const throwingHasIterable = new Proxy(
+    {},
+    {
+      has: () => {
+        throw new Error("has failed");
+      },
+    },
+  );
+  const partialThrowingIterable = {
+    *[Symbol.iterator]() {
+      yield "ja";
+      throw new Error("mid-iteration failure");
+    },
+  };
+
+  // 実行
+  setErrorMessage(TestError, "msg", makeInvalid<never>(123));
+  setErrorMessage(TestError, "msg", makeInvalid<never>({ length: 1 }));
+  setErrorMessage(TestError, "msg", makeInvalid<never>(nonFunctionIterator));
+  setErrorMessage(TestError, "msg", makeInvalid<never>(throwingHasIterable));
+  setErrorMessage(TestError, "msg", makeInvalid<never>(partialThrowingIterable));
+  setErrorMessage(TestError, "msg", []);
+
+  // 検証
+  expect(globalThis.i18n_error_base__message_map).toBeUndefined();
+});
+
+test("store.set が例外を投げた場合は後続の言語登録を打ち切って例外を投げない", ({ expect }) => {
+  // 準備
+  let setCalls = 0;
+  const brokenStore = {
+    set: () => {
+      setCalls += 1;
+      throw new Error("set failed");
+    },
+  };
+  const customMap = new WeakMap<object, Map<string, (meta: never) => string>>();
+  customMap.set(TestError, makeInvalid<Map<string, (meta: never) => string>>(brokenStore));
+  globalThis.i18n_error_base__message_map = customMap;
+
+  // 実行
+  expect(() => setErrorMessage(TestError, "msg", ["ja", "en"])).not.toThrow();
+
+  // 検証
+  expect(setCalls).toBe(1);
+});
+
+test("グローバルなメッセージマップのメソッド欠損や Proxy 例外時は新しい WeakMap で復旧する", ({
+  expect,
+}) => {
+  // 準備
+  const brokenMaps: unknown[] = [
+    {
+      get: 1,
+      has: noop,
+      set: noop,
+      delete: noop,
+    },
+    {
+      get: noop,
+      has: noop,
+      set: 1,
+      delete: noop,
+    },
+    {
+      get: noop,
+      has: 1,
+      set: noop,
+      delete: noop,
+    },
+    {
+      get: noop,
+      has: noop,
+      set: noop,
+      delete: 1,
+    },
+    new Proxy(
+      {},
+      {
+        has: () => {
+          throw new Error("has failed");
+        },
+      },
+    ),
+  ];
+
+  // 実行・検証
+  for (const broken of brokenMaps) {
+    globalThis.i18n_error_base__message_map =
+      makeInvalid<WeakMap<object, Map<string, (meta: never) => string>>>(broken);
+    setErrorMessage(TestError, "recovered", "ja");
+    const current = globalThis.i18n_error_base__message_map;
+    expect(Object.is(current, broken)).toBe(false);
+    expect(current?.get(TestError)?.get("ja")).toBeTypeOf("function");
+  }
+});
