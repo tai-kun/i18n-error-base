@@ -6,18 +6,18 @@ description: Sådan installeres i18n-error-base samt krav til brug.
 ## Krav [#requirements]
 
 - Et kørselsmiljø, der kan håndtere ES-moduler, f.eks. Node.js
-- `valibot` installeres automatisk som en almindelig afhængighed, og de understøttede versioner er `>=0.28.0 <2.0.0`.
+- `valibot` (`>=0.28.0 <2.0.0`) er påkrævet som peer dependency.
 
 `message` følger `lang` fra Valibots `getGlobalConfig()`.
 
 ## Installation [#installation]
 
 ```package-install
-npm i i18n-error-base
+npm i i18n-error-base valibot
 ```
 
 :::warning[Advarsel om afhængighed]
-`valibot` installeres automatisk som en afhængighed, men medtages ikke i pakken. Understøttede versioner er `>=0.28.0 <2.0.0`.
+`valibot` er en peer dependency og medtages ikke i pakken. Installer `valibot` (`>=0.28.0 <2.0.0`) sammen med `i18n-error-base`.
 :::
 
 ## Import [#import]

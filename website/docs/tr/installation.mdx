@@ -6,18 +6,18 @@ description: i18n-error-base kurulum yöntemi ve çalışma gereksinimleri.
 ## Gereksinimler [#requirements]
 
 - Node.js gibi ES modüllerini işleyebilen bir çalıştırma ortamı
-- `valibot`, normal bir bağımlılık olarak otomatik kurulur ve desteklenen sürümler `>=0.28.0 <2.0.0` aralığındadır
+- `valibot` (`>=0.28.0 <2.0.0`), peer dependency olarak gereklidir.
 
 `message`, Valibot'un `getGlobalConfig()` işlevindeki `lang` değerini izler.
 
 ## Kurulum [#installation]
 
 ```package-install
-npm i i18n-error-base
+npm i i18n-error-base valibot
 ```
 
 :::warning[Bağımlılık uyarısı]
-`valibot` bir bağımlılık olarak otomatik kurulur ancak paketlenmez. Desteklenen sürümler `>=0.28.0 <2.0.0` aralığındadır.
+`valibot` bir peer dependency'dir ve paketlenmez. `i18n-error-base` ile birlikte `valibot` (`>=0.28.0 <2.0.0`) paketini kurun.
 :::
 
 ## İçe aktarma [#import]

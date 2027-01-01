@@ -6,18 +6,18 @@ description: אופן ההתקנה של i18n-error-base ודרישות ההפע�
 ## דרישות [#requirements]
 
 - סביבת הרצה המסוגלת לטפל במודולי ES, כגון Node.js
-- `valibot` מותקן אוטומטית כתלות רגילה, והגרסאות הנתמכות הן `>=0.28.0 <2.0.0`
+- `valibot` (`>=0.28.0 <2.0.0`) נדרש כתלות עמית (peer dependency).
 
 `message` עוקב אחר `lang` מתוך `getGlobalConfig()` של Valibot.
 
 ## התקנה [#installation]
 
 ```package-install
-npm i i18n-error-base
+npm i i18n-error-base valibot
 ```
 
 :::warning[שימו לב לחבילת התלות]
-`valibot` מותקן אוטומטית כתלות, אך אינו נכלל בחבילה. הגרסאות הנתמכות הן `>=0.28.0 <2.0.0`.
+`valibot` הוא peer dependency ואינו נכלל בחבילה. התקינו את `valibot` (`>=0.28.0 <2.0.0`) יחד עם `i18n-error-base`.
 :::
 
 ## ייבוא [#import]

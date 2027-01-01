@@ -6,18 +6,18 @@ description: Ako nainštalovať i18n-error-base a požiadavky.
 ## Požiadavky [#requirements]
 
 - Behové prostredie schopné pracovať s ES modulmi, napríklad Node.js
-- `valibot` sa nainštaluje automaticky ako bežná závislosť, podporované verzie sú `>=0.28.0 <2.0.0`
+- `valibot` (`>=0.28.0 <2.0.0`) je vyžadovaný ako peer dependency.
 
 `message` sa riadi `lang` z `getGlobalConfig()` Valibotu.
 
 ## Inštalácia [#installation]
 
 ```package-install
-npm i i18n-error-base
+npm i i18n-error-base valibot
 ```
 
 :::warning[Pozor na závislosť]
-`valibot` sa nainštaluje automaticky ako závislosť, ale nie je súčasťou balíčka. Podporované verzie sú `>=0.28.0 <2.0.0`.
+`valibot` je peer dependency a nie je súčasťou balíčka. Nainštalujte `valibot` (`>=0.28.0 <2.0.0`) spolu s `i18n-error-base`.
 :::
 
 ## Import [#import]

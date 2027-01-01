@@ -6,18 +6,18 @@ description: i18n-error-base 的安装方法与运行要求。
 ## 运行要求 [#requirements]
 
 - 可处理 ES 模块的运行环境，例如 Node.js
-- `valibot` 作为常规依赖自动安装，支持的版本为 `>=0.28.0 <2.0.0`
+- 需要将 `valibot`（`>=0.28.0 <2.0.0`）作为 peer dependency 安装。
 
 `message` 遵循 Valibot `getGlobalConfig()` 的 `lang`。
 
 ## 安装 [#installation]
 
 ```package-install
-npm i i18n-error-base
+npm i i18n-error-base valibot
 ```
 
 :::warning[注意依赖包]
-`valibot` 会作为依赖自动安装，但不会打包。支持的版本为 `>=0.28.0 <2.0.0`。
+`valibot` 是 peer dependency，不会被打包。请与 `i18n-error-base` 一起安装 `valibot`（`>=0.28.0 <2.0.0`）。
 :::
 
 ## 导入 [#import]

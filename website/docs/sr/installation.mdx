@@ -6,18 +6,18 @@ description: Начин инсталације пакета i18n-error-base и �
 ## Захтеви [#requirements]
 
 - Извршно окружење које може да рукује ES модулима, попут Node.js
-- `valibot` се аутоматски инсталира као обична зависност, а подржане верзије су `>=0.28.0 <2.0.0`
+- `valibot` (`>=0.28.0 <2.0.0`) је потребан као peer dependency.
 
 `message` прати `lang` из Valibot методе `getGlobalConfig()`.
 
 ## Инсталација [#installation]
 
 ```package-install
-npm i i18n-error-base
+npm i i18n-error-base valibot
 ```
 
 :::warning[Пажња на зависност]
-`valibot` се аутоматски инсталира као зависност, али није укључен у пакет. Подржане верзије су `>=0.28.0 <2.0.0`.
+`valibot` је peer dependency и није укључен у пакет. Инсталирајте `valibot` (`>=0.28.0 <2.0.0`) заједно са `i18n-error-base`.
 :::
 
 ## Увоз [#import]
