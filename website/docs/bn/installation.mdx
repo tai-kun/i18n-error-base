@@ -6,18 +6,18 @@ description: i18n-error-base-এর ইনস্টল পদ্ধতি ও �
 ## প্রয়োজনীয়তা [#requirements]
 
 - Node.js-এর মতো ES মডিউল পরিচালনাকারী রানটাইম পরিবেশ
-- `valibot` সাধারণ নির্ভরতা হিসেবে স্বয়ংক্রিয়ভাবে ইনস্টল হয়, এবং সমর্থিত সংস্করণ `>=0.28.0 <2.0.0`।
+- `valibot` (`>=0.28.0 <2.0.0`) একটি peer dependency হিসেবে প্রয়োজন।
 
 `message` Valibot-এর `getGlobalConfig()`-এর `lang` অনুসরণ করে।
 
 ## ইনস্টলেশন [#installation]
 
 ```package-install
-npm i i18n-error-base
+npm i i18n-error-base valibot
 ```
 
 :::warning[নির্ভরতা সম্পর্কে সতর্কতা]
-`valibot` নির্ভরতা হিসেবে স্বয়ংক্রিয়ভাবে ইনস্টল হয়, তবে বান্ডল করা হয় না। সমর্থিত সংস্করণ `>=0.28.0 <2.0.0`।
+`valibot` একটি peer dependency এবং বান্ডল করা হয় না। `i18n-error-base`-এর সাথে `valibot` (`>=0.28.0 <2.0.0`) ইনস্টল করুন।
 :::
 
 ## ইমপোর্ট [#import]

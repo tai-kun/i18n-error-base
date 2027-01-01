@@ -6,18 +6,18 @@ description: Πώς να εγκαταστήσετε το i18n-error-base και 
 ## Απαιτήσεις [#requirements]
 
 - Περιβάλλον εκτέλεσης που υποστηρίζει ES modules, όπως το Node.js
-- Το `valibot` εγκαθίσταται αυτόματα ως κανονική εξάρτηση, με υποστηριζόμενες εκδόσεις `>=0.28.0 <2.0.0`
+- Το `valibot` (`>=0.28.0 <2.0.0`) απαιτείται ως peer dependency.
 
 Το `message` ακολουθεί τη `lang` του `getGlobalConfig()` του Valibot.
 
 ## Εγκατάσταση [#installation]
 
 ```package-install
-npm i i18n-error-base
+npm i i18n-error-base valibot
 ```
 
 :::warning[Προσοχή στην εξάρτηση]
-Το `valibot` εγκαθίσταται αυτόματα ως εξάρτηση, αλλά δεν συμπεριλαμβάνεται στο πακέτο. Οι υποστηριζόμενες εκδόσεις είναι `>=0.28.0 <2.0.0`.
+Το `valibot` είναι peer dependency και δεν συμπεριλαμβάνεται στο πακέτο. Εγκαταστήστε το `valibot` (`>=0.28.0 <2.0.0`) μαζί με το `i18n-error-base`.
 :::
 
 ## Εισαγωγή [#import]

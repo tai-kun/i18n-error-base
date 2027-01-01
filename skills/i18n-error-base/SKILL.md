@@ -14,10 +14,10 @@ Define public concrete error classes by extending `I18nErrorBase`, and register 
 ## Installation
 
 ```sh
-npm i i18n-error-base
+npm i i18n-error-base valibot
 ```
 
-`valibot` is installed automatically as a regular dependency, not a peer dependency. The supported range is `>=0.28.0 <2.0.0`. `valibot` is not bundled, so it is also installed in the caller's environment.
+`valibot` (`>=0.28.0 <2.0.0`) is declared as a peer dependency and is not bundled. Install `valibot` in your project alongside `i18n-error-base`.
 
 ## Basic Usage
 

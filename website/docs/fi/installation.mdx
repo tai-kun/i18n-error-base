@@ -6,18 +6,18 @@ description: i18n-error-base-paketin asennustapa ja toimintaedellytykset.
 ## Vaatimukset [#requirements]
 
 - Suoritusympäristö, joka tukee ES-moduuleja, kuten Node.js
-- `valibot` asennetaan automaattisesti tavallisena riippuvuutena, ja tuetut versiot ovat `>=0.28.0 <2.0.0`
+- `valibot` (`>=0.28.0 <2.0.0`) vaaditaan peer-riippuvuutena.
 
 `message` noudattaa Valibotin `getGlobalConfig()`-funktion `lang`-arvoa.
 
 ## Asennus [#installation]
 
 ```package-install
-npm i i18n-error-base
+npm i i18n-error-base valibot
 ```
 
 :::warning[Huomio riippuvuudesta]
-`valibot` asennetaan automaattisesti riippuvuutena, mutta sitä ei niputeta mukaan. Tuetut versiot ovat `>=0.28.0 <2.0.0`.
+`valibot` on peer-riippuvuus eikä sitä niputeta mukaan. Asenna `valibot` (`>=0.28.0 <2.0.0`) yhdessä `i18n-error-base`-paketin kanssa.
 :::
 
 ## Tuonti [#import]

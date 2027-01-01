@@ -6,18 +6,18 @@ description: Cách cài đặt i18n-error-base và yêu cầu hoạt động.
 ## Yêu cầu [#requirements]
 
 - Môi trường thực thi có thể xử lý ES module như Node.js
-- `valibot` được tự động cài đặt như dependency thông thường, phiên bản hỗ trợ là `>=0.28.0 <2.0.0`
+- Cần có `valibot` (`>=0.28.0 <2.0.0`) dưới dạng peer dependency.
 
 `message` tuân theo `lang` từ `getGlobalConfig()` của Valibot.
 
 ## Cài đặt [#installation]
 
 ```package-install
-npm i i18n-error-base
+npm i i18n-error-base valibot
 ```
 
 :::warning[Lưu ý về dependency]
-`valibot` được tự động cài đặt như một dependency nhưng không được bundle. Phiên bản hỗ trợ là `>=0.28.0 <2.0.0`.
+`valibot` là peer dependency và không được bundle. Hãy cài đặt `valibot` (`>=0.28.0 <2.0.0`) cùng với `i18n-error-base`.
 :::
 
 ## Import [#import]
